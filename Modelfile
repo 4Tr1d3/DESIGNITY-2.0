@@ -1,0 +1,6 @@
+FROM qwen3-vl:4b
+
+# Используем instruct renderer/parser для Qwen3-VL,
+# чтобы итоговый ответ попадал в message.content.
+RENDERER qwen3-vl-instruct
+PARSER qwen3-vl-instruct

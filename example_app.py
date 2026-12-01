@@ -24,6 +24,7 @@ app.register_blueprint(ai_bp)
 
 
 @app.get("/")
+@app.get("/main.html")
 def index():
     """Главная страница сайта."""
     return send_from_directory(FRONTEND_DIR / "html", "main.html")

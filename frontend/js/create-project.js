@@ -14,7 +14,10 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 let selectedImages = [];
+let rejectedFiles = [];
 let latestAnalysis = null;
+let analysisInProgress = false;
+const previewUrls = new Set();
 
 function setFeedback(message, isError = true) {
   feedback.textContent = message;
@@ -27,6 +30,11 @@ function syncInputFiles() {
   fileInput.files = transfer.files;
 }
 
+function updateAnalyzeButtonState() {
+  analyzeButton.disabled =
+    analysisInProgress || selectedImages.length < MIN_IMAGES;
+}
+
 function renderSelectedFiles() {
   uploadTitle.textContent = selectedImages.length
     ? `Выбрано изображений: ${selectedImages.length}`
@@ -36,9 +44,14 @@ function renderSelectedFiles() {
     ? selectedImages.map((file) => file.name).join(", ")
     : "или выбери файлы с компьютера";
 
+  previewUrls.forEach((url) => URL.revokeObjectURL(url));
+  previewUrls.clear();
   selectedFilesBox.replaceChildren();
 
-  if (!selectedImages.length) return;
+  if (!selectedImages.length && !rejectedFiles.length) {
+    updateAnalyzeButtonState();
+    return;
+  }
 
   const heading = document.createElement("p");
   heading.className = "selected-files-heading";
@@ -49,8 +62,21 @@ function renderSelectedFiles() {
     const item = document.createElement("div");
     item.className = "selected-file";
 
+    const preview = document.createElement("img");
+    preview.className = "selected-file-preview";
+    const previewUrl = URL.createObjectURL(file);
+    previewUrls.add(previewUrl);
+    preview.src = previewUrl;
+    preview.alt = `Превью ${file.name}`;
+
+    const content = document.createElement("div");
+    content.className = "selected-file-content";
     const name = document.createElement("span");
     name.textContent = `${index + 1}. ${file.name}`;
+
+    const status = document.createElement("small");
+    status.className = "file-status is-valid";
+    status.textContent = "Готово к анализу";
 
     const remove = document.createElement("button");
     remove.type = "button";
@@ -65,9 +91,26 @@ function renderSelectedFiles() {
       setFeedback("");
     });
 
-    item.append(name, remove);
+    content.append(name, status);
+    item.append(preview, content, remove);
     selectedFilesBox.append(item);
   });
+
+  rejectedFiles.forEach(({ name, error }) => {
+    const item = document.createElement("div");
+    item.className = "selected-file is-error";
+
+    const content = document.createElement("div");
+    content.className = "selected-file-content";
+    content.append(
+      createElement("span", "", name),
+      createElement("small", "file-status is-error", error)
+    );
+    item.append(content);
+    selectedFilesBox.append(item);
+  });
+
+  updateAnalyzeButtonState();
 }
 
 function addFiles(files) {
@@ -76,9 +119,13 @@ function addFiles(files) {
 
   incoming.forEach((file) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      rejected.push(`${file.name}: формат не поддерживается`);
+      const error = "Формат не поддерживается";
+      rejected.push(`${file.name}: ${error}`);
+      rejectedFiles.push({ name: file.name, error });
     } else if (file.size > MAX_FILE_SIZE) {
-      rejected.push(`${file.name}: размер больше 10 МБ`);
+      const error = "Размер больше 10 МБ";
+      rejected.push(`${file.name}: ${error}`);
+      rejectedFiles.push({ name: file.name, error });
     } else if (
       selectedImages.some(
         (item) => item.name === file.name && item.size === file.size
@@ -86,7 +133,9 @@ function addFiles(files) {
     ) {
       // Не добавляем один и тот же файл повторно.
     } else if (selectedImages.length >= MAX_IMAGES) {
-      rejected.push(`Можно загрузить максимум ${MAX_IMAGES} изображений`);
+      const error = `Можно загрузить максимум ${MAX_IMAGES} изображений`;
+      rejected.push(`${file.name}: ${error}`);
+      rejectedFiles.push({ name: file.name, error });
     } else {
       selectedImages.push(file);
     }
@@ -99,6 +148,7 @@ function addFiles(files) {
   latestAnalysis = null;
 
   setFeedback(rejected.join(". "), rejected.length > 0);
+  updateAnalyzeButtonState();
 }
 
 fileInput.addEventListener("change", () => {
@@ -326,6 +376,30 @@ function renderAnalysis(data) {
     });
   });
 
+  (data.images_analysis || []).forEach((image, index) => {
+    const imageGroup = image.image_name || `Референс ${index + 1}`;
+    const imageFeatures = [
+      ["Стиль", image.visual_style],
+      ["Композиция", image.composition],
+      ["Типографика", image.typography],
+      ["Настроение", image.mood],
+      [
+        "Графические особенности",
+        Array.isArray(image.graphic_features)
+          ? image.graphic_features.join(", ")
+          : image.graphic_features,
+      ],
+    ];
+
+    imageFeatures.forEach(([label, value]) => {
+      if (!value) return;
+      options.push({
+        label: `${label}: ${value}`,
+        group: imageGroup,
+      });
+    });
+  });
+
   (data.style_keywords || []).forEach((value) => {
     options.push({
       label: value,
@@ -368,7 +442,6 @@ function renderAnalysis(data) {
     checkbox.type = "checkbox";
     checkbox.name = "characteristic";
     checkbox.value = option.label;
-    checkbox.checked = true;
 
     const copy = createElement("span", "");
 
@@ -398,6 +471,15 @@ function renderAnalysis(data) {
   );
 
   briefButton.type = "button";
+  briefButton.disabled = true;
+  selection.tabIndex = -1;
+  const selectionFocusTarget = selection;
+
+  const updateBriefButtonState = () => {
+    briefButton.disabled = !checkboxList.querySelector("input:checked");
+  };
+
+  checkboxList.addEventListener("change", updateBriefButtonState);
 
   briefButton.addEventListener("click", () => {
     renderBrief(data, checkboxList, briefButton);
@@ -405,6 +487,16 @@ function renderAnalysis(data) {
 
   selection.append(briefButton);
   results.append(selection);
+
+  if (Array.isArray(data.file_errors) && data.file_errors.length) {
+    data.file_errors.forEach((item) => {
+      if (!item?.image_name || !item?.error) return;
+      if (!rejectedFiles.some((file) => file.name === item.image_name)) {
+        rejectedFiles.push({ name: item.image_name, error: item.error });
+      }
+    });
+    renderSelectedFiles();
+  }
 
   results.scrollIntoView({
     behavior: "smooth",
@@ -457,82 +549,73 @@ async function renderBrief(data, checkboxList, briefButton) {
 
     const briefData = payload.data || {};
 
-    const lines = [
-      "ДИЗАЙН-БРИФ",
-      "",
-      `КОНЦЕПЦИЯ\n${briefData.concept || "Не указана"}`,
-      "",
-      `ВИЗУАЛЬНОЕ НАПРАВЛЕНИЕ\n${
-        briefData.visual_direction || "Не указано"
-      }`,
-      "",
-      `ЦЕЛЕВАЯ АУДИТОРИЯ\n${
-        briefData.target_audience || "Требует уточнения"
-      }`,
-      "",
-      "ЦВЕТОВАЯ ПАЛИТРА",
-      ...(Array.isArray(briefData.color_palette)
-        ? briefData.color_palette.map(
-            (item) =>
-              `• ${item.color || "Цвет"} ${item.hex || ""} — ${
-                item.usage || ""
-              }`
-          )
-        : []),
-      "",
-      `ТИПОГРАФИКА\n${briefData.typography || "Не указана"}`,
-      "",
-      `КОМПОЗИЦИЯ\n${briefData.composition || "Не указана"}`,
-      "",
-      `НАСТРОЕНИЕ\n${briefData.mood || "Не указано"}`,
-      "",
-      "ВЫБРАННЫЕ ХАРАКТЕРИСТИКИ",
-      ...selected.map((item) => `• ${item}`),
-      "",
-      "КЛЮЧЕВЫЕ ЭЛЕМЕНТЫ",
-      ...(Array.isArray(briefData.key_elements)
-        ? briefData.key_elements.map((item) => `• ${item}`)
-        : []),
-      "",
-      "ИТОГОВЫЕ РЕКОМЕНДАЦИИ",
-      ...(Array.isArray(briefData.final_recommendations)
-        ? briefData.final_recommendations.map((item) => `• ${item}`)
-        : []),
-    ];
-
     const brief = createElement("section", "result-card brief-card");
 
     brief.append(createElement("h3", "", "Твой дизайн-бриф"));
 
-    const editor = document.createElement("textarea");
-    editor.className = "brief-editor";
-    editor.rows = 22;
-    editor.value = lines.join("\n");
-    editor.setAttribute("aria-label", "Редактируемый дизайн-бриф");
+    const editors = [];
+    const fields = [
+      {
+        label: "Визуальное направление",
+        value: [
+          briefData.concept,
+          briefData.visual_direction,
+          `Целевая аудитория: ${briefData.target_audience || "Требует уточнения"}`,
+        ].filter(Boolean).join("\n\n"),
+      },
+      {
+        label: "Цветовая палитра",
+        value: Array.isArray(briefData.color_palette)
+          ? briefData.color_palette.map(
+              (item) => `${item.color || "Цвет"} ${item.hex || ""} — ${item.usage || ""}`
+            ).join("\n")
+          : "Не указана",
+      },
+      {
+        label: "Композиция",
+        value: briefData.composition || "Не указана",
+      },
+      {
+        label: "Стиль и настроение",
+        value: [briefData.typography, briefData.mood].filter(Boolean).join("\n\n") || "Не указаны",
+      },
+      {
+        label: "Рекомендуемые визуальные приёмы",
+        value: [
+          ...(Array.isArray(briefData.key_elements) ? briefData.key_elements : []),
+          ...(Array.isArray(briefData.final_recommendations) ? briefData.final_recommendations : []),
+        ].map((item) => `• ${item}`).join("\n") || "Не указаны",
+      },
+    ];
+
+    const editorFields = createElement("div", "brief-fields");
+    fields.forEach(({ label, value }) => {
+      const field = createElement("div", "brief-field");
+      const fieldLabel = createElement("label", "brief-field-label", label);
+      const editor = document.createElement("textarea");
+      const id = `brief-${editors.length + 1}`;
+      editor.id = id;
+      editor.className = "brief-editor";
+      editor.rows = 5;
+      editor.value = value;
+      fieldLabel.htmlFor = id;
+      field.append(fieldLabel, editor);
+      editorFields.append(field);
+      editors.push(editor);
+    });
+    brief.append(editorFields);
 
     const actions = createElement("div", "brief-actions");
 
-    const copy = createElement(
-      "button",
-      "brief-button",
-      "Скопировать бриф"
-    );
-
-    copy.type = "button";
-
-    copy.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(editor.value);
-        setFeedback("Дизайн-бриф скопирован.", false);
-      } catch {
-        editor.select();
-        document.execCommand("copy");
-        setFeedback("Дизайн-бриф скопирован.", false);
-      }
+    const back = createElement("button", "brief-button brief-button-secondary", "Вернуться к характеристикам");
+    back.type = "button";
+    back.addEventListener("click", () => {
+      selectionFocusTarget?.focus();
+      selection.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    actions.append(copy);
-    brief.append(editor, actions);
+    actions.append(back);
+    brief.append(actions);
 
     const previous = results.querySelector(".brief-card");
 
@@ -548,7 +631,7 @@ async function renderBrief(data, checkboxList, briefButton) {
     });
 
     setFeedback(
-      "Дизайн-бриф сформирован. Его можно редактировать и копировать.",
+      "Дизайн-бриф сформирован. Его можно редактировать.",
       false
     );
   } catch (error) {
@@ -588,6 +671,7 @@ async function runAnalysis() {
   formData.append("description", descriptionInput.value.trim());
 
   analyzeButton.disabled = true;
+  analysisInProgress = true;
   analyzeButton.textContent = "ИИ анализирует референсы...";
 
   setFeedback(
@@ -616,7 +700,9 @@ async function runAnalysis() {
     renderAnalysis(latestAnalysis);
 
     setFeedback(
-      "Анализ завершён. Выбери характеристики и сформируй дизайн-бриф.",
+      Array.isArray(latestAnalysis.file_errors) && latestAnalysis.file_errors.length
+        ? "Анализ завершён. Некоторые файлы исключены: проверь сообщения рядом с ними."
+        : "Анализ завершён. Выбери характеристики и сформируй дизайн-бриф.",
       false
     );
   } catch (error) {
@@ -625,8 +711,10 @@ async function runAnalysis() {
         "Не удалось выполнить анализ. Попробуй ещё раз."
     );
   } finally {
+    analysisInProgress = false;
     analyzeButton.disabled = false;
     analyzeButton.textContent = "Запустить анализ";
+    updateAnalyzeButtonState();
   }
 }
 

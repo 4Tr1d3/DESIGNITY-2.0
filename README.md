@@ -18,46 +18,52 @@ Ollama не публикует порт 11434 наружу: к ней обращ
 - Достаточно оперативной памяти для выбранной модели. Qwen3-VL 4B занимает около 3,3 ГБ дискового пространства; во время работы модели требуется дополнительная RAM/VRAM.
 - Интернет нужен для первоначальной загрузки Docker-образов и модели. После загрузки модель выполняется локально и не требует внешнего AI API.
 
-## Первый запуск (Windows PowerShell)
+## Первый запуск и обновление (Windows PowerShell)
 
 Открой PowerShell в корне проекта — там, где находится `compose.yaml`.
 
-1. Собери Backend:
+### Если базовая модель `qwen3-vl:4b` уже установлена
+
+Просто выполни:
 
 ```powershell
-docker compose build
+docker compose up -d --build
 ```
 
-2. Запусти оба контейнера:
+Compose:
+1. запускает Ollama с существующим volume `ollama_data`;
+2. создаёт локальную производную модель `qwen3-vl:4b-instruct` из уже установленной `qwen3-vl:4b` и `Modelfile`;
+3. запускает Backend только после успешного создания производной модели.
+
+**Повторная загрузка весов не выполняется.** Производная модель использует те же локальные базовые слои из volume Ollama. Не выполняй `docker compose down -v` и не удаляй `ollama_data`.
+
+### Если это совершенно новая установка
+
+Сначала запусти только Ollama и один раз загрузи базовую модель:
 
 ```powershell
-docker compose up -d
-```
-
-3. Скачай модель Qwen3-VL 4B в постоянный Docker volume:
-
-```powershell
+docker compose up -d ollama
 docker compose exec ollama ollama pull qwen3-vl:4b
+docker compose up -d --build
 ```
 
-Первая загрузка модели может занять время. Её нужно выполнить один раз. Модель сохраняется в volume `ollama_data` и не скачивается заново при обычном перезапуске контейнеров.
+После этого производная instruct-модель создаётся локально из базовой.
 
-4. Проверь контейнеры:
+### Проверка
 
 ```powershell
 docker compose ps
-```
-
-5. Проверь доступность локального AI:
-
-```powershell
+docker compose exec ollama ollama list
 Invoke-RestMethod http://localhost:5000/api/ai/health
 ```
 
-Ожидается `success: True`, `provider: Ollama`, `model: qwen3-vl:4b`.
+В списке моделей должны быть:
+- `qwen3-vl:4b` — исходная базовая модель;
+- `qwen3-vl:4b-instruct` — локальная производная модель для приложения.
 
-6. Открой сайт:
+Ожидаемый статус AI: `success: True`, `provider: Ollama`, `model: qwen3-vl:4b-instruct`.
 
+Открой сайт:
 - Главная: http://localhost:5000/
 - Создание проекта: http://localhost:5000/create-project.html
 
@@ -98,13 +104,13 @@ docker compose up -d
 
 ## Настройки модели
 
-По умолчанию используется `qwen3-vl:4b`. Для смены модели можно создать `.env` рядом с `compose.yaml` и указать, например:
+Для анализа используется локальная производная модель `qwen3-vl:4b-instruct`, созданная из базовой `qwen3-vl:4b` с instruct renderer/parser. Веса повторно не загружаются. Контекст по умолчанию — 24576 токенов; его можно изменить через `.env`:
 
 ```dotenv
-OLLAMA_MODEL=qwen3-vl:8b
+OLLAMA_NUM_CTX=16384
 ```
 
-После изменения модели скачай её командой `docker compose exec ollama ollama pull qwen3-vl:8b`, затем пересоздай Backend: `docker compose up -d --force-recreate designity`.
+После изменения контекста пересоздай Backend: `docker compose up -d --force-recreate designity`. Имя instruct-модели не меняй отдельно от `Modelfile` и сервиса `ollama-model-setup`.
 
 ## API
 

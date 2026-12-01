@@ -1,6 +1,9 @@
+# Локальная производная модель: использует уже установленную базу без повторной загрузки весов.
 FROM qwen3-vl:4b
 
-# Используем instruct renderer/parser для Qwen3-VL,
-# чтобы итоговый ответ попадал в message.content.
+# Для qwen3-vl обычный thinking renderer может игнорировать think=false.
+# Instruct renderer/parser отключают отдельный канал thinking на уровне модели.
 RENDERER qwen3-vl-instruct
 PARSER qwen3-vl-instruct
+
+PARAMETER temperature 0.2

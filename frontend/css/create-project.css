@@ -654,12 +654,57 @@ h1 span {
   font-size: 13px;
 }
 
+.selected-file-preview {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #171513;
+}
+
+.selected-file-content {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+
+.selected-file-content > span {
+  overflow-wrap: anywhere;
+}
+
+.file-status {
+  font-size: 11px;
+}
+
+.file-status.is-valid {
+  color: #9bc99c;
+}
+
+.selected-file.is-error {
+  border-color: rgba(224, 102, 82, .45);
+}
+
+.file-status.is-error {
+  color: #ed9b8a;
+}
+
 .remove-file {
   border: 0;
   background: transparent;
   color: var(--orange);
   font: inherit;
   cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+.upload-zone:focus-within {
+  outline: 3px solid rgba(255, 166, 126, .9);
+  outline-offset: 3px;
 }
 
 .analyze-button:disabled,
@@ -865,10 +910,39 @@ h1 span {
   border-color: var(--orange);
 }
 
+.brief-fields {
+  display: grid;
+  gap: 18px;
+}
+
+.brief-field {
+  display: grid;
+  gap: 8px;
+}
+
+.brief-field-label {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .4px;
+}
+
 .brief-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   justify-content: flex-end;
   margin-top: 14px;
+}
+
+.brief-button-secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--foreground);
+}
+
+.brief-button-secondary:hover {
+  background: #24211e;
 }
 
 @media (max-width: 900px) {
@@ -891,6 +965,12 @@ h1 span {
 
   .selected-file {
     align-items: flex-start;
+  }
+
+  .selected-file-preview {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
   }
 
   .brief-actions .brief-button {

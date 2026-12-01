@@ -9,7 +9,11 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 
 from .ollama_client import OllamaClientError, chat
-from .prompts import build_brief_prompt, build_reference_analysis_prompt
+from .prompts import (
+    build_analysis_merge_prompt,
+    build_brief_prompt,
+    build_reference_analysis_prompt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +22,8 @@ MAX_IMAGES = 10
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_SIDE = 1600
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+ANALYSIS_BATCH_SIZE = 3
+MERGE_NUM_PREDICT = 2800
 
 
 class ReferenceAnalysisError(Exception):
@@ -36,7 +42,7 @@ def _extract_json(response_text: str) -> dict:
             lines = lines[1:]
         if lines and lines[-1].strip() == "```":
             lines = lines[:-1]
-        text = "\\n".join(lines).strip()
+        text = "\n".join(lines).strip()
 
     decoder = json.JSONDecoder()
     try:
@@ -186,6 +192,77 @@ def _validate_analysis_shape(result: dict, images: list[tuple[str, bytes]], pale
     return result
 
 
+def _compact_batch_result(result: dict) -> dict:
+    """Оставляет только компактную сводку группы для финального объединения."""
+    def compact_text(value: object, limit: int = 480) -> str:
+        text = str(value or "").strip()
+        return text if len(text) <= limit else f"{text[:limit - 1]}…"
+
+    typography = result.get("typography")
+    typography = typography if isinstance(typography, dict) else {}
+    composition = result.get("composition")
+    composition = composition if isinstance(composition, dict) else {}
+
+    images = []
+    for item in result.get("images_analysis", []):
+        if not isinstance(item, dict):
+            continue
+        graphic_features = item.get("graphic_features")
+        if not isinstance(graphic_features, list):
+            graphic_features = [graphic_features] if graphic_features else []
+        images.append({
+            "image_name": item.get("image_name", ""),
+            "description": compact_text(item.get("description")),
+            "visual_style": compact_text(item.get("visual_style")),
+            "composition": compact_text(item.get("composition")),
+            "typography": compact_text(item.get("typography")),
+            "mood": compact_text(item.get("mood")),
+            "graphic_features": [
+                compact_text(value, 180)
+                for value in graphic_features[:5]
+            ],
+        })
+
+    recommendations = []
+    for item in (result.get("design_recommendations") or [])[:6]:
+        if isinstance(item, dict):
+            recommendations.append({
+                "category": compact_text(item.get("category"), 120),
+                "recommendation": compact_text(item.get("recommendation")),
+            })
+        else:
+            recommendations.append(compact_text(item))
+
+    return {
+        "images_analysis": images,
+        "common_features": [compact_text(value) for value in (result.get("common_features") or [])[:8]],
+        "differences": [compact_text(value) for value in (result.get("differences") or [])[:8]],
+        "style_keywords": [compact_text(value, 120) for value in (result.get("style_keywords") or [])[:8]],
+        "design_recommendations": recommendations,
+        "typography": {
+            "recommended_style": compact_text(
+                typography.get("recommended_style")
+            ),
+            "characteristics": [
+                compact_text(value, 180)
+                for value in (typography.get("characteristics") or [])[:5]
+            ],
+            "recommendations": compact_text(
+                typography.get("recommendations")
+            ),
+        },
+        "composition": {
+            "principles": [
+                compact_text(value, 180)
+                for value in (composition.get("principles") or [])[:5]
+            ],
+            "recommendations": compact_text(
+                composition.get("recommendations")
+            ),
+        },
+    }
+
+
 def analyze_references(images: list[tuple[str, bytes]], user_description: str = "") -> dict:
     """Анализирует 2–10 референсов локальной моделью Qwen3-VL."""
     if not images:
@@ -195,27 +272,97 @@ def analyze_references(images: list[tuple[str, bytes]], user_description: str = 
     if len(images) > MAX_IMAGES:
         raise ReferenceAnalysisError("Можно загрузить максимум 10 изображений.")
 
-    prepared_images: list[bytes] = []
-    palettes: list[list[str]] = []
-    filenames: list[str] = []
+    prepared_records: list[tuple[str, bytes, bytes, list[str]]] = []
+    file_errors: list[dict[str, str]] = []
 
     for filename, raw_bytes in images:
-        prepared, colors = _prepare_image(raw_bytes, filename)
-        prepared_images.append(prepared)
-        palettes.append(colors)
-        filenames.append(filename)
+        try:
+            prepared, colors = _prepare_image(raw_bytes, filename)
+        except ReferenceAnalysisError as exc:
+            file_errors.append({"image_name": filename, "error": str(exc)})
+            continue
+        prepared_records.append((filename, raw_bytes, prepared, colors))
 
-    prompt = build_reference_analysis_prompt(filenames, user_description)
-    logger.info("Запускаем анализ %s референсов через локальную модель Qwen.", len(images))
+    if len(prepared_records) < MIN_IMAGES:
+        if file_errors:
+            details = " ".join(item["error"] for item in file_errors)
+            raise ReferenceAnalysisError(
+                f"Для анализа нужно минимум {MIN_IMAGES} корректных изображения. {details}"
+            )
+        raise ReferenceAnalysisError(
+            f"Для анализа нужно минимум {MIN_IMAGES} корректных изображения."
+        )
 
-    try:
-        response_text = chat(prompt, prepared_images)
-    except OllamaClientError as exc:
-        logger.exception("Ошибка локального AI-сервиса Ollama.")
-        raise ReferenceAnalysisError(str(exc)) from exc
+    valid_images = [(filename, raw_bytes) for filename, raw_bytes, _, _ in prepared_records]
+    palettes = [colors for _, _, _, colors in prepared_records]
+    batch_results: list[dict] = []
+    batch_errors: list[str] = []
 
-    result = _extract_json(response_text)
-    result = _validate_analysis_shape(result, images, palettes)
+    logger.info(
+        "Запускаем пакетный анализ %s референсов группами до %s изображений.",
+        len(valid_images),
+        ANALYSIS_BATCH_SIZE,
+    )
+
+    for batch_start in range(0, len(prepared_records), ANALYSIS_BATCH_SIZE):
+        batch = prepared_records[batch_start:batch_start + ANALYSIS_BATCH_SIZE]
+        batch_number = batch_start // ANALYSIS_BATCH_SIZE + 1
+        batch_images = [(filename, raw_bytes) for filename, raw_bytes, _, _ in batch]
+        batch_prepared = [prepared for _, _, prepared, _ in batch]
+        batch_palettes = [colors for _, _, _, colors in batch]
+        prompt = build_reference_analysis_prompt(
+            [filename for filename, _, _, _ in batch],
+            user_description,
+        )
+
+        try:
+            response_text = chat(prompt, batch_prepared, think=False, num_predict=5500)
+            batch_result = _extract_json(response_text)
+            batch_results.append(
+                _validate_analysis_shape(batch_result, batch_images, batch_palettes)
+            )
+        except (OllamaClientError, ReferenceAnalysisError) as exc:
+            logger.exception("Ошибка анализа группы референсов %s.", batch_number)
+            batch_errors.append(f"Группа {batch_number}: {exc}")
+
+    if batch_errors:
+        raise ReferenceAnalysisError(
+            "Не удалось завершить анализ всех групп референсов. "
+            + " ".join(batch_errors)
+        )
+
+    combined_images = [
+        image
+        for batch_result in batch_results
+        for image in batch_result.get("images_analysis", [])
+    ]
+
+    if len(batch_results) == 1:
+        result = batch_results[0]
+    else:
+        merge_prompt = build_analysis_merge_prompt(
+            [_compact_batch_result(batch_result) for batch_result in batch_results],
+            user_description,
+        )
+        try:
+            merge_response = chat(
+                merge_prompt,
+                images=None,
+                think=False,
+                num_predict=MERGE_NUM_PREDICT,
+            )
+            result = _extract_json(merge_response)
+        except (OllamaClientError, ReferenceAnalysisError) as exc:
+            logger.exception("Ошибка объединения результатов групп референсов.")
+            raise ReferenceAnalysisError(
+                f"Не удалось объединить результаты анализа групп. {exc}"
+            ) from exc
+
+        result["images_analysis"] = combined_images
+
+    result = _validate_analysis_shape(result, valid_images, palettes)
+    if file_errors:
+        result["file_errors"] = file_errors
     logger.info("Анализ референсов успешно завершён.")
     return result
 
@@ -237,7 +384,7 @@ def generate_design_brief(
 
     prompt = build_brief_prompt(analysis, clean_features, user_description)
     try:
-        response_text = chat(prompt, images=None)
+        response_text = chat(prompt, images=None, think=False, num_predict=2400)
     except OllamaClientError as exc:
         logger.exception("Ошибка при генерации дизайн-брифа через Ollama.")
         raise ReferenceAnalysisError(str(exc)) from exc

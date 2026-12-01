@@ -83,66 +83,153 @@ def build_reference_analysis_prompt(
 """.strip()
 
 
+def build_analysis_merge_prompt(
+    batch_results: list[dict],
+    user_description: str = "",
+) -> str:
+    """Строит компактный текстовый prompt для объединения результатов групп."""
+    source = {
+        "project_description": user_description.strip(),
+        "batches": batch_results,
+    }
+    source_json = json.dumps(source, ensure_ascii=False, separators=(",", ":"))
+
+    return f"""
+Ты — арт-директор. Объедини промежуточные анализы групп референсов в единый анализ проекта.
+Изображения уже проанализированы; не выдумывай новые детали и не повторяй индивидуальные описания.
+Используй только данные ниже и верни краткий валидный JSON без Markdown и рассуждений.
+
+ДАННЫЕ ГРУПП:
+{source_json}
+
+Определи общие черты и различия между всеми группами, единое стилевое направление,
+принципы композиции, характер типографики и практические рекомендации.
+
+Верни только объект по схеме:
+{{
+  "summary": "Общее визуальное направление в 2–3 предложениях",
+  "common_features": ["Черта, повторяющаяся между референсами"],
+  "differences": ["Существенное различие между референсами"],
+  "style_keywords": ["Ключевое слово"],
+  "typography": {{
+    "recommended_style": "Характер типографики",
+    "characteristics": ["Характеристика"],
+    "recommendations": "Практическая рекомендация"
+  }},
+  "composition": {{
+    "principles": ["Принцип композиции"],
+    "recommendations": "Практическая рекомендация"
+  }},
+  "design_recommendations": [
+    {{"category": "Категория", "recommendation": "Конкретная рекомендация"}}
+  ]
+}}
+""".strip()
+
+
+def _short_text(value: object, limit: int = 360) -> str:
+    text = str(value or "").strip()
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def build_brief_prompt(
     analysis: dict,
     selected_features: list[str],
     user_description: str = "",
 ) -> str:
+    # Брифу не нужны полные сырые ответы модели по каждому референсу.
+    # Ограничиваем длину, чтобы 9 изображений не раздували prompt до предела контекста.
+    compact_images = []
+    for item in (analysis.get("images_analysis") or [])[:10]:
+        if not isinstance(item, dict):
+            continue
+        features = item.get("graphic_features") or []
+        if not isinstance(features, list):
+            features = [features]
+        compact_images.append({
+            "image_name": _short_text(item.get("image_name"), 100),
+            "description": _short_text(item.get("description"), 220),
+            "visual_style": _short_text(item.get("visual_style"), 160),
+            "composition": _short_text(item.get("composition"), 160),
+            "typography": _short_text(item.get("typography"), 120),
+            "mood": _short_text(item.get("mood"), 100),
+            "graphic_features": [_short_text(value, 120) for value in features[:3]],
+        })
+
+    def compact_list(key: str, limit: int = 8, item_limit: int = 180) -> list[str]:
+        values = analysis.get(key) or []
+        if not isinstance(values, list):
+            return []
+        return [_short_text(value, item_limit) for value in values[:limit]]
+
+    typography = analysis.get("typography")
+    typography = typography if isinstance(typography, dict) else {}
+    composition = analysis.get("composition")
+    composition = composition if isinstance(composition, dict) else {}
+    recommendations = []
+    for item in (analysis.get("design_recommendations") or [])[:6]:
+        if isinstance(item, dict):
+            recommendations.append({
+                "category": _short_text(item.get("category"), 100),
+                "recommendation": _short_text(item.get("recommendation"), 240),
+            })
+        else:
+            recommendations.append(_short_text(item, 240))
+
     source = {
-        "project_description": user_description.strip(),
-        "analysis_summary": analysis.get("summary", ""),
-        "images_analysis": analysis.get("images_analysis", []),
-        "common_features": analysis.get("common_features", []),
-        "differences": analysis.get("differences", []),
-        "style_keywords": analysis.get("style_keywords", []),
-        "typography": analysis.get("typography", {}),
-        "composition": analysis.get("composition", {}),
-        "design_recommendations": analysis.get("design_recommendations", []),
-        "extracted_color_palette": analysis.get("color_palette", []),
-        "selected_features": selected_features,
+        "project_description": _short_text(user_description, 400),
+        "analysis_summary": _short_text(analysis.get("summary"), 300),
+        "images_analysis": compact_images,
+        "common_features": compact_list("common_features"),
+        "differences": compact_list("differences"),
+        "style_keywords": compact_list("style_keywords", 10, 100),
+        "typography": {
+            "recommended_style": _short_text(typography.get("recommended_style"), 200),
+            "characteristics": [
+                _short_text(value, 140)
+                for value in (typography.get("characteristics") or [])[:5]
+            ],
+            "recommendations": _short_text(typography.get("recommendations"), 260),
+        },
+        "composition": {
+            "principles": [
+                _short_text(value, 140)
+                for value in (composition.get("principles") or [])[:5]
+            ],
+            "recommendations": _short_text(composition.get("recommendations"), 260),
+        },
+        "design_recommendations": recommendations,
+        "extracted_color_palette": (analysis.get("color_palette") or [])[:6],
+        "selected_features": [_short_text(value, 160) for value in selected_features[:30]],
     }
-    source_json = json.dumps(source, ensure_ascii=False, indent=2)
+    source_json = json.dumps(source, ensure_ascii=False, separators=(",", ":"))
 
     return f"""
-Ты — ведущий арт-директор. Составь профессиональный и прикладной дизайн-бриф,
-по которому дизайнер может начинать реальную работу. Не пиши общие рекламные фразы.
+Ты — арт-директор. Составь прикладной дизайн-бриф по данным ниже.
+Не показывай рассуждения и не добавляй текст вне JSON.
 
-ИСХОДНЫЕ ДАННЫЕ (JSON):
+ДАННЫЕ АНАЛИЗА:
 {source_json}
 
-ПРИОРИТЕТЫ:
-1. Выбранные пользователем характеристики обязательны для учёта.
-2. Описание проекта определяет задачу и контекст, если сведения явно указаны.
-3. Анализ изображений определяет визуальные закономерности и конкретные приёмы.
-4. Если источники противоречат друг другу, обозначь компромисс.
-5. Не выдумывай аудиторию, точные названия шрифтов и свойства, которых нет в данных.
+Правила:
+1. Обязательно учти каждый элемент selected_features.
+2. Используй описание проекта и все релевантные данные анализа; не выдумывай отсутствующие факты.
+3. Если данные противоречат друг другу, укажи компромисс кратко.
+4. Не выдумывай HEX-коды, названия шрифтов или целевую аудиторию. При отсутствии аудитории напиши «Требует уточнения».
+5. Пиши кратко и конкретно, чтобы ответ помещался в заданную схему.
 
-ТРЕБОВАНИЯ К КАЧЕСТВУ:
-- Концепция: 2–3 предложения с идеей, характером и принципом объединения референсов.
-- Визуальное направление: конкретно опиши формы, контраст, масштаб, фактуры, графические приёмы и их сочетание. Не повторяй концепцию.
-- Целевая аудитория: укажи только если она прямо следует из описания; иначе «Требует уточнения».
-- Палитра: выбери до 6 наиболее полезных цветов из extracted_color_palette. Не дублируй одинаковые и визуально близкие оттенки. HEX копируй без изменений. Не называй коричневый оранжевым, если он фактически не оранжевый. Укажи конкретную роль каждого цвета: фон, текст, вторичный фон, граница, акцент. Если нужного оттенка нет, не выдумывай HEX.
-- Типографика: опиши характер шрифта, контраст начертаний, иерархию заголовков и основного текста, читаемость. Не выдумывай название гарнитуры.
-- Композиция: дай указания по сетке, выравниванию, отступам, масштабу, фокусной точке и свободному пространству.
-- Настроение: 2–4 точных определения и объяснение, какими решениями оно создаётся.
-- Ключевые элементы: 5–8 конкретных элементов, а не абстрактных лозунгов.
-- Рекомендации: 6–8 конкретных действий для дизайнера. Не повторяй одну мысль разными словами.
-
-Верни только один корректный JSON на русском языке. Без Markdown, комментариев и текста вне JSON.
-Строки должны быть корректно экранированы. Не добавляй поля вне схемы.
-
-СТРОГО СОБЛЮДАЙ СХЕМУ:
+Верни только один валидный JSON на русском языке по этой схеме:
 {{
-  "concept": "2–3 предложения с цельной идеей проекта",
-  "visual_direction": "Конкретное описание визуальной системы",
-  "target_audience": "Описание только при наличии данных; иначе Требует уточнения",
+  "concept": "2–3 предложения с идеей и принципом объединения референсов",
+  "visual_direction": "Формы, контраст, масштаб, фактуры и графические приёмы",
+  "target_audience": "Только если следует из данных; иначе Требует уточнения",
   "color_palette": [
-    {{"color": "Название или роль цвета", "hex": "#000000", "usage": "Конкретное применение"}}
+    {{"color": "Название или роль", "hex": "#000000", "usage": "Применение"}}
   ],
-  "typography": "Практические рекомендации по типографике",
-  "composition": "Практические рекомендации по композиции и сетке",
-  "mood": "Характер и настроение визуальной системы",
+  "typography": "Характер типографики, иерархия и читаемость без выдуманного названия шрифта",
+  "composition": "Сетка, выравнивание, отступы, масштаб и фокусная точка",
+  "mood": "Настроение и решения, которыми оно создаётся",
   "key_elements": ["Конкретный визуальный элемент"],
-  "final_recommendations": ["Одно конкретное действие для дизайнера"]
+  "final_recommendations": ["Конкретное действие для дизайнера"]
 }}
 """.strip()

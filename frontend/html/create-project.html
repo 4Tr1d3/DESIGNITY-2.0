@@ -14,7 +14,7 @@
 </head>
 <body>
   <aside class="sidebar">
-    <a class="logo" href="main.html">DESIGNITY<span>.</span></a>
+    <a class="logo" href="/">DESIGNITY<span>.</span></a>
 
     
     <nav class="sidebar-nav" aria-label="Навигация">
@@ -127,7 +127,7 @@
         placeholder="Например: айдентика кофейни в минималистичном стиле..."></textarea>
 
       <label class="upload-zone" id="upload-zone" for="reference-input">
-        <input id="reference-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+        <input id="reference-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения для анализа">
         <svg width="103" height="103" viewBox="0 0 103 103" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M68.6665 21.4584H94.4165" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke="#FF7139"/>
           <path d="M81.5415 8.58337V34.3334" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke="#FF7139"/>
@@ -139,7 +139,7 @@
         <span class="upload-subtitle" id="upload-subtitle">или <strong>выбери файлы</strong> с компьютера</span>
       </label>
 
-      <button class="analyze-button" id="analyze-button" type="button">
+      <button class="analyze-button" id="analyze-button" type="button" disabled>
         Запустить анализ
       </button>
 

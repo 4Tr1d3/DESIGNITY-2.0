@@ -13,6 +13,7 @@ from backend.ai_service import (
     analyze_references,
     generate_design_brief,
 )
+from backend.ollama_client import OllamaClientError
 
 
 def make_png(color=(230, 100, 40)):
@@ -34,6 +35,99 @@ class ImagePreparationTests(unittest.TestCase):
 
 
 class AnalysisTests(unittest.TestCase):
+    @staticmethod
+    def batch_response():
+        return {
+            "summary": "Общий стиль группы",
+            "images_analysis": [
+                {
+                    "description": "Изображение группы",
+                    "visual_style": "Минимализм",
+                    "composition": "Сетка",
+                    "typography": "Нейтральная",
+                    "mood": "Спокойный",
+                    "graphic_features": ["Линии"],
+                }
+            ],
+            "common_features": ["Сетка"],
+            "differences": ["Разный масштаб"],
+            "style_keywords": ["минимализм"],
+            "design_recommendations": [],
+        }
+
+    @staticmethod
+    def merge_response():
+        return {
+            "summary": "Единое визуальное направление",
+            "common_features": ["Сетка"],
+            "differences": ["Разный масштаб"],
+            "style_keywords": ["минимализм"],
+            "typography": {
+                "recommended_style": "Нейтральная",
+                "characteristics": [],
+                "recommendations": "Сохранить иерархию",
+            },
+            "composition": {
+                "principles": ["Сетка"],
+                "recommendations": "Соблюдать отступы",
+            },
+            "design_recommendations": [],
+        }
+
+    def test_analysis_batches_2_3_6_and_9_images(self):
+        for image_count in (2, 3, 6, 9):
+            with self.subTest(image_count=image_count):
+                def fake_chat(prompt, images=None, **_kwargs):
+                    if images is None:
+                        return json.dumps(self.merge_response(), ensure_ascii=False)
+                    return json.dumps(self.batch_response(), ensure_ascii=False)
+
+                with patch("backend.ai_service.chat", side_effect=fake_chat) as mock_chat:
+                    result = analyze_references([
+                        (f"image-{index}.png", make_png((index * 15, 40, 60)))
+                        for index in range(image_count)
+                    ])
+
+                image_calls = [
+                    call for call in mock_chat.call_args_list
+                    if len(call.args) > 1 and call.args[1] is not None
+                ]
+                self.assertEqual(
+                    [len(call.args[1]) for call in image_calls],
+                    [3] * ((image_count + 2) // 3) if image_count > 3 else [image_count],
+                )
+                self.assertTrue(all(call.kwargs["num_predict"] == 5500 for call in image_calls))
+                if image_count > 3:
+                    merge_calls = [
+                        call for call in mock_chat.call_args_list
+                        if len(call.args) == 1 and call.kwargs.get("images") is None
+                    ]
+                    self.assertEqual(len(merge_calls), 1)
+                    self.assertEqual(merge_calls[0].kwargs["num_predict"], 2800)
+                    self.assertLess(len(merge_calls[0].args[0]), 12000)
+                self.assertEqual(len(result["images_analysis"]), image_count)
+
+    def test_analysis_reports_error_from_one_group(self):
+        calls = 0
+
+        def fake_chat(_prompt, images=None, **_kwargs):
+            nonlocal calls
+            if images is None:
+                return json.dumps(self.merge_response(), ensure_ascii=False)
+            calls += 1
+            if calls == 2:
+                raise OllamaClientError("Временная ошибка группы")
+            return json.dumps(self.batch_response(), ensure_ascii=False)
+
+        with patch("backend.ai_service.chat", side_effect=fake_chat):
+            with self.assertRaisesRegex(ReferenceAnalysisError, "Группа 2"):
+                analyze_references([
+                    (f"image-{index}.png", make_png((index * 15, 40, 60)))
+                    for index in range(6)
+                ])
+
+        self.assertEqual(calls, 2)
+
     def test_analysis_returns_one_result_per_image(self):
         response = {
             "summary": "Минималистичная концепция",
@@ -56,11 +150,70 @@ class AnalysisTests(unittest.TestCase):
         with self.assertRaises(ReferenceAnalysisError):
             analyze_references([("one.png", make_png())])
 
+    def test_invalid_image_does_not_block_valid_images(self):
+        response = {
+            "summary": "Общий стиль",
+            "images_analysis": [{"description": "Первый"}, {"description": "Второй"}],
+            "common_features": [],
+            "differences": [],
+        }
+        with patch("backend.ai_service.chat", return_value=json.dumps(response)):
+            result = analyze_references(
+                [
+                    ("broken.png", b"not-an-image"),
+                    ("one.png", make_png()),
+                    ("two.png", make_png((20, 40, 60))),
+                ]
+            )
+
+        self.assertEqual(
+            [item["image_name"] for item in result["images_analysis"]],
+            ["one.png", "two.png"],
+        )
+        self.assertEqual(result["file_errors"][0]["image_name"], "broken.png")
+
+    def test_truncated_json_response_is_rejected(self):
+        with patch(
+            "backend.ai_service.chat",
+            return_value='{"summary":"РћР±СЂРµР·Р°РЅРЅС‹Р№ РѕС‚РІРµС‚"',
+        ):
+            with self.assertRaises(ReferenceAnalysisError):
+                analyze_references(
+                    [("one.png", make_png()), ("two.png", make_png((20, 40, 60)))]
+                )
+
 
 class BriefTests(unittest.TestCase):
     def test_brief_requires_selected_features(self):
         with self.assertRaises(ReferenceAnalysisError):
             generate_design_brief({"summary": "Тест"}, [])
+
+    def test_brief_prompt_compacts_many_long_image_descriptions(self):
+        from backend.prompts import build_brief_prompt
+
+        analysis = {
+            "summary": "Сводка",
+            "images_analysis": [
+                {
+                    "image_name": f"image-{index}.png",
+                    "description": "Описание " * 200,
+                    "visual_style": "Стиль " * 100,
+                    "composition": "Композиция " * 100,
+                    "typography": "Типографика " * 100,
+                    "mood": "Настроение " * 100,
+                    "graphic_features": ["Графический элемент " * 50] * 8,
+                }
+                for index in range(10)
+            ],
+            "common_features": ["Общее " * 100] * 20,
+            "differences": ["Различие " * 100] * 20,
+            "style_keywords": ["Стиль"] * 20,
+            "color_palette": [{"hex": "#112233"}] * 20,
+        }
+        prompt = build_brief_prompt(analysis, ["Выбранная характеристика"], "Проект " * 1000)
+        self.assertLess(len(prompt), 18000)
+        self.assertIn("Выбранная характеристика", prompt)
+        self.assertIn("image-9.png", prompt)
 
     def test_brief_is_generated_from_selected_features(self):
         response = {
@@ -74,7 +227,7 @@ class BriefTests(unittest.TestCase):
             "key_elements": ["Карточки"],
             "final_recommendations": ["Сохранить сетку"],
         }
-        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)):
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
             result = generate_design_brief(
                 {"summary": "Тест", "color_palette": []},
                 ["Сетка", "Минимализм"],
@@ -82,6 +235,12 @@ class BriefTests(unittest.TestCase):
             )
         self.assertEqual(result["concept"], "Цельная концепция")
         self.assertEqual(result["key_elements"], ["Карточки"])
+        prompt = mock_chat.call_args.args[0]
+        self.assertFalse(prompt.startswith("/no_think"))
+        self.assertIn("Сетка", prompt)
+        self.assertIn("Минимализм", prompt)
+        self.assertFalse(mock_chat.call_args.kwargs["think"])
+        self.assertEqual(mock_chat.call_args.kwargs["num_predict"], 2400)
 
 
 if __name__ == "__main__":

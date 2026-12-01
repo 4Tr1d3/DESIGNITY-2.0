@@ -11,7 +11,9 @@ import requests
 logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "http://ollama:11434"
-DEFAULT_MODEL = "qwen3-vl:4b"
+DEFAULT_MODEL = "qwen3-vl:4b-instruct"
+DEFAULT_NUM_PREDICT = 5500
+DEFAULT_NUM_CTX = 24576
 
 
 class OllamaClientError(RuntimeError):
@@ -24,6 +26,20 @@ def get_base_url() -> str:
 
 def get_model_name() -> str:
     return os.getenv("OLLAMA_MODEL", DEFAULT_MODEL)
+
+
+def get_num_ctx() -> int:
+    """Возвращает лимит контекста из окружения с безопасным значением по умолчанию."""
+    raw_value = os.getenv("OLLAMA_NUM_CTX", str(DEFAULT_NUM_CTX))
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        logger.warning("Некорректный OLLAMA_NUM_CTX=%r; используется %s", raw_value, DEFAULT_NUM_CTX)
+        return DEFAULT_NUM_CTX
+    if value < 4096:
+        logger.warning("OLLAMA_NUM_CTX=%s слишком мал; используется %s", value, DEFAULT_NUM_CTX)
+        return DEFAULT_NUM_CTX
+    return value
 
 
 def is_ollama_available() -> tuple[bool, str]:
@@ -54,6 +70,8 @@ def chat(
     images: list[bytes] | None = None,
     *,
     timeout: tuple[int, int] = (10, 600),
+    think: bool = False,
+    num_predict: int = DEFAULT_NUM_PREDICT,
 ) -> str:
     """Отправляет текст и необязательные изображения в локальную модель."""
     import base64
@@ -69,12 +87,12 @@ def chat(
         "stream": False,
         # Для Qwen отключаем отдельный режим рассуждений:
         # приложению нужен итоговый JSON в поле message.content.
-        "think": False,
+        "think": think,
         "format": "json",
         "options": {
             "temperature": 0.2,
-            "num_ctx": 16384,
-            "num_predict": 4500,
+            "num_ctx": get_num_ctx(),
+            "num_predict": num_predict,
         },
         "keep_alive": "10m",
     }
@@ -83,6 +101,16 @@ def chat(
         payload["messages"][0]["images"] = [
             base64.b64encode(image).decode("ascii") for image in images
         ]
+
+    logger.info(
+        "Ollama request: model=%s images=%d think=%s num_predict=%d num_ctx=%d format=%s",
+        payload["model"],
+        len(images or []),
+        payload["think"],
+        num_predict,
+        payload["options"]["num_ctx"],
+        payload["format"],
+    )
 
     try:
         response = requests.post(
@@ -111,9 +139,9 @@ def chat(
 
     if not response.ok:
         logger.error(
-            "Ollama returned HTTP %s: %s",
+            "Ollama returned HTTP %s; response_length=%d",
             response.status_code,
-            response.text[:1000],
+            len(response.text),
         )
         raise OllamaClientError(
             f"Ollama вернула ошибку HTTP {response.status_code}. "
@@ -136,8 +164,22 @@ def chat(
         )
 
     content = message.get("content", "")
+    thinking = message.get("thinking", "")
+    content_length = len(content) if isinstance(content, str) else 0
+    thinking_length = len(thinking) if isinstance(thinking, str) else 0
+    done_reason = result.get("done_reason") if isinstance(result, dict) else None
+    eval_count = result.get("eval_count") if isinstance(result, dict) else None
+    prompt_eval_count = result.get("prompt_eval_count") if isinstance(result, dict) else None
+    logger.info(
+        "Ollama response: done_reason=%r content_length=%d thinking_length=%d "
+        "eval_count=%r prompt_eval_count=%r",
+        done_reason,
+        content_length,
+        thinking_length,
+        eval_count,
+        prompt_eval_count,
+    )
     if not isinstance(content, str) or not content.strip():
-        thinking = message.get("thinking", "")
         logger.error(
             "Пустой content от Ollama. Ключи ответа: %s; ключи message: %s; "
             "длина thinking: %s; done: %s; done_reason: %s.",
@@ -147,9 +189,17 @@ def chat(
             result.get("done") if isinstance(result, dict) else None,
             result.get("done_reason") if isinstance(result, dict) else None,
         )
+        reason = done_reason or "неизвестно"
+        if reason == "length":
+            raise OllamaClientError(
+                "Модель исчерпала лимит генерации до выдачи итогового текста "
+                f"(num_predict={num_predict}, thinking_length={thinking_length}). "
+                "Проверьте instruct renderer/parser и лимит генерации."
+            )
         raise OllamaClientError(
-            "Ollama завершила запрос, но не вернула итоговый текст в content. "
-            "Подробности доступны в логах backend."
+            "Ollama завершила запрос, но не вернула итоговый текст в content "
+            f"(done_reason={reason}, thinking_length={thinking_length}). "
+            "Проверьте конфигурацию instruct renderer/parser."
         )
 
     return content

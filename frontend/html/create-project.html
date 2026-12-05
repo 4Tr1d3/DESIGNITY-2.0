@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/create-project.css">
-  <script src="../js/create-project.js" defer></script>
+  <script src="../js/create-project.js?v=2" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -109,7 +109,7 @@
     <div class="decorative-orbit orbit-top"></div>
     <div class="decorative-orbit orbit-bottom"></div>
 
-    <section class="create-panel">
+    <section class="create-panel" id="create-panel">
       <div class="section-heading">
         <span>СОЗДАТЬ ПРОЕКТ</span>
         <div class="heading-line"></div>
@@ -146,9 +146,26 @@
       <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
       <div class="selected-files" id="selected-files" aria-live="polite"></div>
       <section class="results" id="results" hidden aria-live="polite"></section>
+
     </section>
 
     
+
+    <!-- ИСТОРИЯ ГЕНЕРАЦИЙ (сестра create-panel, не внутри неё) -->
+    <section id="history" class="history-section" hidden aria-live="polite">
+      <div class="history-header">
+        <h2>История генераций</h2>
+        <button class="history-clear-button" type="button" id="history-clear-button">
+          Очистить всё
+        </button>
+      </div>
+
+      <div id="history-empty" class="history-empty" hidden>
+        <p>История пуста. Сгенерируйте первый дизайн-бриф, чтобы он появился здесь.</p>
+      </div>
+
+      <div id="history-list" class="history-list"></div>
+    </section>
 
   </main>
 </body>

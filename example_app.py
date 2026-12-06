@@ -1,10 +1,12 @@
 """Точка входа Designity: Flask одновременно отдаёт сайт и API."""
 import logging
 import os
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 
 load_dotenv()
 
@@ -21,6 +23,35 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 105 * 1024 * 1024
 app.register_blueprint(ai_bp)
+
+# --- История генераций (в памяти, MVP) ---
+history_store: list[dict] = []
+
+
+def _history_entry(summary: dict) -> dict:
+    """Формирует запись истории из сохраняемых данных."""
+    return {
+        "id": str(uuid.uuid4()),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "description": summary.get("description", ""),
+        "analysis": summary.get("analysis", {}),
+        "selected_features": summary.get("selected_features", []),
+        "brief": summary.get("brief", {}),
+    }
+
+
+def _history_list_item(entry: dict) -> dict:
+    """Формирует краткий элемент для списка истории."""
+    analysis = entry.get("analysis", {}) or {}
+    brief = entry.get("brief", {}) or {}
+    return {
+        "id": entry["id"],
+        "created_at": entry["created_at"],
+        "description": entry.get("description", ""),
+        "summary": analysis.get("summary", ""),
+        "concept": brief.get("concept", ""),
+        "image_count": len(analysis.get("images_analysis", []) or []),
+    }
 
 
 @app.get("/")
@@ -59,6 +90,42 @@ def health():
         "service": "Designity",
         "status": "running",
     }), 200
+
+
+@app.get("/api/history")
+def history_list():
+    """Возвращает список записей истории генераций (сначала новые)."""
+    items = [_history_list_item(entry) for entry in reversed(history_store)]
+    return jsonify({"success": True, "data": items}), 200
+
+
+@app.post("/api/history")
+def history_create():
+    """Сохраняет новую запись генерации в историю."""
+    payload = request.get_json(silent=True) or {}
+    entry = _history_entry(payload)
+    history_store.append(entry)
+    return jsonify({"success": True, "data": {"id": entry["id"]}}), 201
+
+
+@app.get("/api/history/<entry_id>")
+def history_get(entry_id):
+    """Возвращает полную запись истории по идентификатору."""
+    for entry in history_store:
+        if entry["id"] == entry_id:
+            return jsonify({"success": True, "data": entry}), 200
+    return jsonify({"success": False, "error": "Запись не найдена"}), 404
+
+
+@app.delete("/api/history/<entry_id>")
+def history_delete(entry_id):
+    """Удаляет запись истории по идентификатору."""
+    global history_store
+    for index, entry in enumerate(history_store):
+        if entry["id"] == entry_id:
+            history_store.pop(index)
+            return jsonify({"success": True}), 200
+    return jsonify({"success": False, "error": "Запись не найдена"}), 404
 
 
 @app.errorhandler(413)

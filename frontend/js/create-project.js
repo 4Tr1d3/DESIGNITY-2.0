@@ -506,7 +506,7 @@ function renderAnalysis(data) {
 
 // ФОРМИРОВАНИЕ ДИЗАЙН-БРИФА
 
-async function renderBrief(data, checkboxList, briefButton) {
+async function renderBrief(data, checkboxList, briefButton, savedBriefData = null) {
   const selected = Array.from(
     checkboxList.querySelectorAll("input:checked")
   ).map((input) => input.value);
@@ -527,27 +527,33 @@ async function renderBrief(data, checkboxList, briefButton) {
   );
 
   try {
-    const response = await fetch("/api/create-brief", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        analysis: data,
-        selected_features: selected,
-        description: descriptionInput.value.trim(),
-      }),
-    });
+    let briefData = savedBriefData;
 
-    const payload = await response.json().catch(() => ({}));
+    // При восстановлении используем сохранённый бриф напрямую.
+    // Запрос к ИИ выполняется только при обычном создании нового брифа.
+    if (!briefData) {
+      const response = await fetch("/api/create-brief", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          analysis: data,
+          selected_features: selected,
+          description: descriptionInput.value.trim(),
+        }),
+      });
 
-    if (!response.ok || !payload.success) {
-      throw new Error(
-        payload.error || `Ошибка сервера (${response.status}).`
-      );
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        throw new Error(
+          payload.error || `Ошибка сервера (${response.status}).`
+        );
+      }
+
+      briefData = payload.data || {};
     }
-
-    const briefData = payload.data || {};
 
     const brief = createElement("section", "result-card brief-card");
 
@@ -719,3 +725,367 @@ async function runAnalysis() {
 }
 
 analyzeButton.addEventListener("click", runAnalysis);
+
+// ===================== ИСТОРИЯ ГЕНЕРАЦИЙ =====================
+
+const historySection = document.querySelector("#history");
+const historyList = document.querySelector("#history-list");
+const historyEmpty = document.querySelector("#history-empty");
+const historyClearButton = document.querySelector("#history-clear-button");
+const navHistoryLink = document.querySelector('a[href="#history"]');
+const navCreateLink = document.querySelector('a[href="#create"]');
+
+let historyEntries = [];
+
+function showCreateView() {
+  historySection.hidden = true;
+  document.querySelector("#create-panel").hidden = false;
+  navCreateLink.classList.add("active");
+  navHistoryLink.classList.remove("active");
+}
+
+function showHistoryView() {
+  document.querySelector("#create-panel").hidden = true;
+  historySection.hidden = false;
+  navHistoryLink.classList.add("active");
+  navCreateLink.classList.remove("active");
+  loadHistory();
+}
+
+async function loadHistory() {
+  try {
+    const response = await fetch("/api/history");
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || "Не удалось загрузить историю.");
+    }
+
+    historyEntries = payload.data || [];
+    renderHistory();
+  } catch (error) {
+    setFeedback(error.message || "Не удалось загрузить историю.");
+  }
+}
+
+function renderHistory() {
+  historyList.replaceChildren();
+
+  if (!historyEntries || historyEntries.length === 0) {
+    historyEmpty.hidden = false;
+    return;
+  }
+
+  historyEmpty.hidden = true;
+
+  historyEntries.forEach((entry) => {
+    const card = document.createElement("article");
+    card.className = "history-card";
+
+    const date = new Date(entry.created_at).toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const info = document.createElement("div");
+    info.className = "history-info";
+
+    const title = document.createElement("h3");
+    title.textContent = entry.description || "Без описания";
+
+    const meta = document.createElement("p");
+    meta.className = "history-meta";
+    meta.textContent = `${date} · ${entry.image_count} референс(ов)`;
+
+    const preview = document.createElement("p");
+    preview.className = "history-preview";
+    preview.textContent = entry.summary || entry.concept || "Нет данных";
+
+    const actions = document.createElement("div");
+    actions.className = "history-actions";
+
+    const restoreBtn = document.createElement("button");
+    restoreBtn.type = "button";
+    restoreBtn.className = "history-button";
+    restoreBtn.textContent = "Восстановить";
+    restoreBtn.setAttribute("aria-label", `Восстановить генерацию от ${date}`);
+    restoreBtn.addEventListener("click", () => restoreFromHistory(entry.id));
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "history-button history-button-delete";
+    deleteBtn.textContent = "Удалить";
+    deleteBtn.setAttribute("aria-label", `Удалить запись от ${date}`);
+    deleteBtn.addEventListener("click", () => deleteFromHistory(entry.id));
+
+    actions.append(restoreBtn, deleteBtn);
+    info.append(title, meta, preview);
+    card.append(info, actions);
+    historyList.append(card);
+  });
+}
+
+async function saveToHistory(analysis, selectedFeatures, briefData) {
+  const entryData = {
+    description: descriptionInput.value.trim(),
+    analysis: analysis || {},
+    selected_features: selectedFeatures || [],
+    brief: briefData || {},
+  };
+
+  try {
+    const response = await fetch("/api/history", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(entryData),
+    });
+
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || "Не удалось сохранить в историю.");
+    }
+
+    const entryId = payload.data && payload.data.id ? payload.data.id : null;
+
+    const localEntry = {
+      id: entryId || `local-${Date.now()}`,
+      created_at: new Date().toISOString(),
+      description: entryData.description,
+      summary: entryData.analysis && entryData.analysis.summary ? entryData.analysis.summary : "",
+      image_count: Array.isArray(entryData.analysis && entryData.analysis.images_analysis)
+        ? entryData.analysis.images_analysis.length
+        : 0,
+      analysis: entryData.analysis,
+      selected_features: entryData.selected_features,
+      brief: entryData.brief,
+    };
+
+    historyEntries.unshift(localEntry);
+    renderHistory();
+
+    setFeedback("Запись сохранена в историю генераций.", false);
+  } catch (error) {
+    setFeedback(
+      error.message || "Не удалось сохранить запись в историю.",
+      true
+    );
+  }
+}
+
+async function restoreFromHistory(entryId) {
+  // Сначала получаем полную запись с сервера (включая analysis, selected_features, brief)
+  try {
+    const response = await fetch(`/api/history/${entryId}`);
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || "Не удалось получить запись из истории.");
+    }
+
+    const entry = payload.data;
+
+    showCreateView();
+
+    // Восстанавливаем описание проекта
+    if (entry.description) {
+      descriptionInput.value = entry.description;
+    }
+
+    // Восстанавливаем полный анализ и результаты анализа изображений
+    const analysis = entry.analysis || {};
+    if (analysis.summary || analysis.images_analysis) {
+      latestAnalysis = analysis;
+      renderAnalysis(analysis);
+    }
+
+    // Восстанавливаем выбранные характеристики и формируем бриф
+    const selectedFeatures = entry.selected_features || [];
+    const briefData = entry.brief || {};
+
+    if (selectedFeatures.length && Object.keys(briefData).length) {
+      // Даем время на отрисовку анализа, затем формируем бриф с сохранёнными характеристиками
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      const checkboxList = document.querySelector(".characteristics-list");
+      const briefButton = document.querySelector(".brief-button");
+
+      if (checkboxList && briefButton) {
+        // Помечаем сохранённые характеристики
+        const checkboxes = checkboxList.querySelectorAll("input[type='checkbox']");
+        checkboxes.forEach((checkbox) => {
+          if (selectedFeatures.includes(checkbox.value)) {
+            checkbox.checked = true;
+          }
+        });
+
+        // Формируем бриф с сохранёнными характеристиками
+        await renderBrief(latestAnalysis, checkboxList, briefButton, briefData);
+
+        // Восстанавливаем отредактированные значения полей брифа из сохранённого briefData
+        const briefCard = document.querySelector(".brief-card");
+        if (briefCard) {
+          const fieldLabels = briefCard.querySelectorAll(".brief-field-label");
+          const editors = briefCard.querySelectorAll("textarea.brief-editor");
+
+          fieldLabels.forEach((label, index) => {
+            const editor = editors[index];
+            if (!editor) return;
+            const labelText = label.textContent || "";
+
+            if (labelText.includes("Визуальное направление")) {
+              editor.value = briefData.concept || briefData.visual_direction || "";
+            } else if (labelText.includes("Цветовая палитра")) {
+              if (Array.isArray(briefData.color_palette)) {
+                editor.value = briefData.color_palette
+                  .map((item) => `${item.color || "Цвет"} ${item.hex || ""} — ${item.usage || ""}`)
+                  .join("\n");
+              }
+            } else if (labelText.includes("Композиция")) {
+              editor.value = briefData.composition || "";
+            } else if (labelText.includes("Стиль и настроение")) {
+              editor.value = [briefData.typography, briefData.mood].filter(Boolean).join("\n\n") || "";
+            } else if (labelText.includes("Рекомендуемые визуальные приёмы")) {
+              const items = [
+                ...(Array.isArray(briefData.key_elements) ? briefData.key_elements : []),
+                ...(Array.isArray(briefData.final_recommendations) ? briefData.final_recommendations : []),
+              ];
+              editor.value = items.map((item) => `• ${item}`).join("\n") || "";
+            }
+          });
+        }
+      }
+    }
+
+    setFeedback("Генерация восстановлена из истории.");
+  } catch (error) {
+    setFeedback(error.message || "Не удалось восстановить запись из истории.");
+  }
+}
+
+async function deleteFromHistory(entryId) {
+  if (!confirm("Удалить эту запись из истории?")) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/history/${entryId}`, {
+      method: "DELETE",
+    });
+
+    const payload = await response.json();
+
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || "Не удалось удалить запись.");
+    }
+
+    historyEntries = historyEntries.filter((item) => item.id !== entryId);
+    renderHistory();
+    setFeedback("Запись удалена.");
+  } catch (error) {
+    setFeedback(error.message || "Не удалось удалить запись.");
+  }
+}
+
+async function clearHistory() {
+  if (!confirm("Очистить всю историю генераций?")) {
+    return;
+  }
+
+  const ids = historyEntries.map((item) => item.id);
+  for (const id of ids) {
+    try {
+      await fetch(`/api/history/${id}`, { method: "DELETE" });
+    } catch (error) {
+      console.warn(`Не удалось удалить запись ${id}:`, error);
+    }
+  }
+
+  historyEntries = [];
+  renderHistory();
+  setFeedback("История очищена.");
+}
+
+// Навигация по сайдбару
+navHistoryLink.addEventListener("click", (event) => {
+  event.preventDefault();
+  showHistoryView();
+});
+
+navCreateLink.addEventListener("click", (event) => {
+  event.preventDefault();
+  showCreateView();
+});
+
+historyClearButton.addEventListener("click", clearHistory);
+
+// Сохранение в историю после успешного формирования брифа
+const originalRenderBrief = renderBrief;
+renderBrief = async function (data, checkboxList, briefButton, savedBriefData = null) {
+  await originalRenderBrief(data, checkboxList, briefButton, savedBriefData);
+
+  // Восстановление не является новой генерацией и не должно создавать запись истории.
+  if (savedBriefData) return;
+
+  const selected = Array.from(
+    checkboxList.querySelectorAll("input:checked")
+  ).map((input) => input.value);
+
+  const briefCard = document.querySelector(".brief-card");
+  if (briefCard && selected.length) {
+    const editors = briefCard.querySelectorAll("textarea.brief-editor");
+    const briefData = {
+      concept: "",
+      visual_direction: "",
+      target_audience: "",
+      color_palette: [],
+      typography: "",
+      composition: "",
+      mood: "",
+      key_elements: [],
+      final_recommendations: [],
+    };
+
+    const fieldLabels = briefCard.querySelectorAll(".brief-field-label");
+    fieldLabels.forEach((label, index) => {
+      const editor = document.getElementById(`brief-${index + 1}`);
+      if (!editor) return;
+      const labelText = label.textContent || "";
+      if (labelText.includes("Визуальное направление")) {
+        briefData.concept = editor.value;
+        briefData.visual_direction = editor.value;
+      } else if (labelText.includes("Цветовая палитра")) {
+        briefData.color_palette = editor.value
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => {
+            const match = line.match(/#([0-9a-fA-F]{6})/);
+            return {
+              color: line.split(" ")[0] || "Цвет",
+              hex: match ? `#${match[1]}` : "",
+              usage: line,
+            };
+          });
+      } else if (labelText.includes("Композиция")) {
+        briefData.composition = editor.value;
+      } else if (labelText.includes("Стиль и настроение")) {
+        briefData.typography = editor.value;
+        briefData.mood = editor.value;
+      } else if (labelText.includes("Рекомендуемые визуальные приёмы")) {
+        const items = editor.value
+          .split("\n")
+          .map((line) => line.replace(/^•\s*/, ""))
+          .filter(Boolean);
+        briefData.key_elements = items;
+        briefData.final_recommendations = items;
+      }
+    });
+
+    await saveToHistory(data, selected, briefData);
+  }
+};

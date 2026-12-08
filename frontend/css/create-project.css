@@ -264,7 +264,7 @@ h1 span {
 
 .reference-art {
   position: absolute;
-  z-index: 3;
+  z-index: 0;
   top: 0;
   right: 0;
   width: 34%;
@@ -943,6 +943,137 @@ textarea:focus-visible,
 
 .brief-button-secondary:hover {
   background: #24211e;
+}
+
+/* ИСТОРИЯ ГЕНЕРАЦИЙ */
+.history-section {
+  position: relative;
+  z-index: 5;
+  width: min(100%, 1050px);
+  margin-top: 64px;
+  padding-bottom: 60px;
+}
+
+.history-section[hidden] {
+  display: none;
+}
+
+.history-header {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 30px;
+  position: relative;
+  z-index: 10;
+  margin-bottom: 24px;
+}
+
+.history-header h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.1;
+  color: var(--foreground);
+}
+
+.history-clear-button {
+  transform: translate(8px, 4px);
+  position: static;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: #292421;
+  color: var(--foreground);
+  font: 700 14px var(--font);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.history-clear-button:hover {
+  border-color: var(--orange);
+}
+
+.history-empty {
+  text-align: left;
+  padding: 40px 0;
+  color: var(--muted);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #1b1917;
+}
+
+.history-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-info h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--foreground);
+}
+
+.history-meta {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.history-preview {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.history-actions {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.history-button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--orange);
+  color: #11100f;
+  font: 700 13px var(--font);
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.history-button:hover {
+  background: #ff8057;
+}
+
+.history-button-delete {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--foreground);
+}
+
+.history-button-delete:hover {
+  background: #24211e;
+  border-color: var(--orange);
 }
 
 @media (max-width: 900px) {

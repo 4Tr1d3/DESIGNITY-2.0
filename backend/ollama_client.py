@@ -170,6 +170,26 @@ def chat(
     done_reason = result.get("done_reason") if isinstance(result, dict) else None
     eval_count = result.get("eval_count") if isinstance(result, dict) else None
     prompt_eval_count = result.get("prompt_eval_count") if isinstance(result, dict) else None
+
+    # Время работы Ollama приходит в наносекундах.
+    total_duration = result.get("total_duration", 0) / 1_000_000_000
+    load_duration = result.get("load_duration", 0) / 1_000_000_000
+    prompt_eval_duration = result.get("prompt_eval_duration", 0) / 1_000_000_000
+    eval_duration = result.get("eval_duration", 0) / 1_000_000_000
+
+    logger.info(
+        "Ollama performance: "
+        "total=%.2fs load=%.2fs prompt_eval=%.2fs eval=%.2fs "
+        "prompt_tokens=%r generated_tokens=%r done_reason=%r",
+        total_duration,
+        load_duration,
+        prompt_eval_duration,
+        eval_duration,
+        prompt_eval_count,
+        eval_count,
+        done_reason,
+    )
+
     logger.info(
         "Ollama response: done_reason=%r content_length=%d thinking_length=%d "
         "eval_count=%r prompt_eval_count=%r",

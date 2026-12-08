@@ -264,7 +264,7 @@ h1 span {
 
 .reference-art {
   position: absolute;
-  z-index: 0;
+  z-index: 1;
   top: 0;
   right: 0;
   width: 34%;

@@ -79,8 +79,10 @@ The returned DeepWiki result states:
 
 ## Evidence screenshots
 
-- `screenshots/mcp-deepwiki-search.png` — browser capture of the DeepWiki result page linked by the real MCP call.
-- `screenshots/mcp-microsoft-learn-search.png` — browser capture of the Microsoft Learn search result page used to corroborate multimodal and structured-output concepts.
+- `docs/screenshots/mcp-deepwiki-search.png` — browser capture of the DeepWiki result page linked by the MCP call.
+- `docs/screenshots/mcp-microsoft-learn-search.png` — browser capture of the Microsoft Learn search result page used to corroborate multimodal and structured-output concepts.
+
+These are captures of result pages, not necessarily recordings of the tool invocation itself. Invocation details and returned result summaries above are the textual record; a screenshot alone should not be described as proof of the invocation UI.
 
 ## Verification conclusion
 

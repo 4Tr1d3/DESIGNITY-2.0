@@ -82,6 +82,5 @@ docs/review-addendum-2026-12-09.md  актуальный результат те
 Сведения о MCP: [docs/mcp-evidence.md](docs/mcp-evidence.md)  
 Актуальное дополнение QA: [docs/review-addendum-2026-12-09.md](docs/review-addendum-2026-12-09.md)  
 Исторический кейс исправления и повторной проверки: [docs/review-addendum-2026-12-02.md](docs/review-addendum-2026-12-02.md)  
-Роли и передача артефактов: [docs/skills-handoff-evidence.md](docs/skills-handoff-evidence.md)  
-Сценарий защиты: [docs/defense/defense-script.md](docs/defense/defense-script.md)  
-Презентация: [docs/defense/presentation.html](docs/defense/presentation.html) ([исходная копия](docs/presentation/Designity_presentation.html))
+Роли и передача артефактов: [docs/skills-handoff-evidence.md](docs/skills-handoff-evidence.md)   
+Презентация: [docs/presentation/Designity_presentation.html](docs/presentation/Designity_presentation.html)

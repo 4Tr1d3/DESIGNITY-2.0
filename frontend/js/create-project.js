@@ -119,7 +119,7 @@ function addFiles(files) {
 
   incoming.forEach((file) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      const error = "Формат не поддерживается";
+      const error = "Неподдерживаемый формат. Используйте JPG, PNG или WEBP";
       rejected.push(`${file.name}: ${error}`);
       rejectedFiles.push({ name: file.name, error });
     } else if (file.size > MAX_FILE_SIZE) {

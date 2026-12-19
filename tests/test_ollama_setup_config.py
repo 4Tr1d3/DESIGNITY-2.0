@@ -21,12 +21,21 @@ class OllamaSetupConfigTests(unittest.TestCase):
         self.assertIn("RENDERER qwen3-vl-instruct", modelfile)
         self.assertIn("PARSER qwen3-vl-instruct", modelfile)
 
-    def test_compose_creates_local_instruct_alias_before_backend(self):
+    def test_compose_downloads_base_and_creates_instruct_alias_before_backend(self):
         compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
         self.assertIn("./Modelfile:/Modelfile:ro", compose)
-        self.assertIn('command: ["create", "qwen3-vl:4b-instruct", "-f", "/Modelfile"]', compose)
+        self.assertIn("ollama show qwen3-vl:4b", compose)
+        self.assertIn("ollama pull qwen3-vl:4b", compose)
+        self.assertIn("ollama show qwen3-vl:4b-instruct", compose)
+        self.assertIn("ollama create qwen3-vl:4b-instruct", compose)
         self.assertIn("service_completed_successfully", compose)
         self.assertIn("OLLAMA_MODEL: qwen3-vl:4b-instruct", compose)
+        self.assertNotIn("capabilities: [gpu]", compose)
+
+    def test_gpu_is_an_explicit_optional_override(self):
+        compose = (ROOT / "compose.gpu.yaml").read_text(encoding="utf-8")
+        self.assertIn("capabilities:", compose)
+        self.assertIn("[gpu]", compose)
 
     def test_num_ctx_can_be_overridden_and_invalid_value_falls_back(self):
         with patch.dict(os.environ, {"OLLAMA_NUM_CTX": "32768"}):

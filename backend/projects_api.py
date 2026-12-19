@@ -3,6 +3,7 @@
 import json
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
@@ -113,11 +114,27 @@ def get_project_asset(project_id, asset_id):
 def save_project_artifact(project_id):
     payload = request.get_json(silent=True) or {}
     kind = payload.get("kind")
-    if kind not in {"analysis", "brief", "moodboard", "palette", "typography"}:
+    if kind not in {"analysis", "brief", "moodboard", "palette", "typography", "reference_link"}:
         return jsonify({"success": False, "error": "Недопустимый тип материала проекта."}), 400
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
+    if kind == "reference_link":
+        project = _repository().get(project_id)
+        if project is None:
+            return jsonify({"success": False, "error": "Проект не найден."}), 404
+        if project.get("mode") != "pro":
+            return jsonify({"success": False, "error": "Ссылки на внешние референсы доступны в Pro-проектах."}), 400
+        url = artifact_payload.get("url")
+        try:
+            parsed_url = urlsplit(url) if isinstance(url, str) and len(url) <= 2048 else None
+            valid_url = (parsed_url and parsed_url.scheme in {"http", "https"}
+                         and parsed_url.hostname and not parsed_url.username and not parsed_url.password)
+        except ValueError:
+            valid_url = False
+        if not valid_url:
+            return jsonify({"success": False, "error": "Ссылка должна быть корректным HTTP(S)-адресом."}), 400
+        artifact_payload = {"url": url, "host": parsed_url.hostname}
     artifact = _repository().add_artifact(
         project_id, kind=kind,
         payload=json.dumps(artifact_payload, ensure_ascii=False, separators=(",", ":")),

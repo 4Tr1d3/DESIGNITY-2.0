@@ -131,19 +131,25 @@ class AnalysisTests(unittest.TestCase):
     def test_analysis_returns_one_result_per_image(self):
         response = {
             "summary": "Минималистичная концепция",
-            "images_analysis": [{"description": "Первый"}, {"description": "Второй"}],
+            "images_analysis": [
+                {"description": "Первый", "visual_score": 5, "visual_score_reason": "Ясная композиция"},
+                {"description": "Второй", "visual_score": 2, "visual_score_reason": "Мало визуальных опор"},
+            ],
             "common_features": ["Сетка"],
             "differences": ["Разные оттенки"],
             "style_keywords": ["минимализм"],
             "design_recommendations": [],
         }
-        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)):
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as chat_mock:
             result = analyze_references(
                 [("one.png", make_png()), ("two.png", make_png((20, 40, 60)))],
                 "Тестовый проект",
             )
         self.assertEqual(len(result["images_analysis"]), 2)
         self.assertEqual(result["images_analysis"][0]["image_name"], "one.png")
+        self.assertEqual(result["images_analysis"][0]["visual_score"], 5)
+        self.assertEqual(result["images_analysis"][1]["visual_score"], 2)
+        self.assertIn("визуальную выразительность и полезность", chat_mock.call_args.args[0])
         self.assertTrue(result["color_palette"])
 
     def test_quick_mode_uses_object_images_and_returns_recommendations(self):

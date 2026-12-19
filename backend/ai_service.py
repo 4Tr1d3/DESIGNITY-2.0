@@ -149,6 +149,9 @@ def _validate_analysis_shape(result: dict, images: list[tuple[str, bytes]], pale
         item.setdefault("typography", "Не удалось надёжно определить.")
         item.setdefault("mood", "Не удалось надёжно определить.")
         item.setdefault("graphic_features", [])
+        score = item.get("visual_score")
+        item["visual_score"] = max(1, min(5, score)) if isinstance(score, int) and not isinstance(score, bool) else 3
+        item.setdefault("visual_score_reason", "Оценка основана на ясности композиции и выразительности визуального решения.")
         normalized_images.append(item)
 
     result["images_analysis"] = normalized_images
@@ -217,6 +220,8 @@ def _compact_batch_result(result: dict) -> dict:
             "composition": compact_text(item.get("composition")),
             "typography": compact_text(item.get("typography")),
             "mood": compact_text(item.get("mood")),
+            "visual_score": item.get("visual_score", 3),
+            "visual_score_reason": compact_text(item.get("visual_score_reason"), 180),
             "graphic_features": [
                 compact_text(value, 180)
                 for value in graphic_features[:5]

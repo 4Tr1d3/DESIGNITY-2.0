@@ -126,3 +126,25 @@ class ProjectsApiTests(unittest.TestCase):
         workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
         self.assertEqual(workspace["assets"][0]["filename"], "room.png")
         self.assertEqual(workspace["artifacts"][0]["payload"]["summary"], "Светлая палитра")
+
+    def test_saves_only_http_reference_links(self):
+        created = self.client.post("/api/projects", json={"name": "Портфолио", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+
+        saved = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "reference_link", "payload": {"url": "https://www.behance.net/gallery/123"},
+        })
+        rejected = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "reference_link", "payload": {"url": "javascript:alert(1)"},
+        })
+
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(saved.get_json()["data"]["payload"]["host"], "www.behance.net")
+        self.assertEqual(rejected.status_code, 400)
+
+        quick = self.client.post("/api/projects", json={"name": "Идея", "mode": "quick"})
+        quick_id = quick.get_json()["data"]["id"]
+        quick_link = self.client.post(f"/api/projects/{quick_id}/artifacts", json={
+            "kind": "reference_link", "payload": {"url": "https://pinterest.com/example"},
+        })
+        self.assertEqual(quick_link.status_code, 400)

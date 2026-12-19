@@ -52,6 +52,7 @@ function updateCreationModeUI() {
     : "Собери изображения, которые задают визуальное направление проекта.";
   analyzeButton.textContent = isQuick ? "Проанализировать объект" : "Запустить анализ референсов";
   document.querySelector("#quick-context-fields").hidden = !isQuick;
+  document.querySelector("#pro-reference-links").hidden = isQuick;
   creationModeDescription.textContent = isQuick
     ? "Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить."
     : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
@@ -427,8 +428,19 @@ function renderAnalysis(data) {
 
   images.append(createElement("h3", "", "Анализ референсов"));
 
+  const referenceRanking = (data.images_analysis || [])
+    .map((image, index) => ({ index, score: Number(image.visual_score) || 0 }))
+    .filter((item) => item.score >= 4)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 2);
+  const strongestReferences = new Set(referenceRanking.map((item) => item.index));
+  if (strongestReferences.size) {
+    images.append(createElement("p", "reference-ranking-note", "ИИ выделил наиболее выразительные референсы по ясности композиции, заметности визуального приёма и соответствию задаче."));
+  }
+
   (data.images_analysis || []).forEach((image, index) => {
-    const card = createElement("article", "result-card image-analysis");
+    const isStrongest = strongestReferences.has(index);
+    const card = createElement("article", `result-card image-analysis${isStrongest ? " is-strong-reference" : ""}`);
 
     card.append(
       createElement("span", "result-index", `РЕФЕРЕНС ${index + 1}`)
@@ -443,6 +455,10 @@ function renderAnalysis(data) {
     );
 
     card.append(createElement("p", "", image.description || ""));
+
+    const score = Math.max(1, Math.min(5, Number(image.visual_score) || 3));
+    card.append(createElement("p", isStrongest ? "reference-strength is-highlighted" : "reference-strength",
+      `${isStrongest ? "СИЛЬНЫЙ РЕФЕРЕНС · " : "ВИЗУАЛЬНАЯ ВЫРАЗИТЕЛЬНОСТЬ · "}${score}/5${image.visual_score_reason ? ` — ${image.visual_score_reason}` : ""}`));
 
     const details = [
       ["Стиль", image.visual_style],
@@ -753,7 +769,58 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
 
     const brief = createElement("section", "result-card brief-card");
 
-    brief.append(createElement("h3", "", "Твой дизайн-бриф"));
+    brief.append(createElement("h3", "", "Визуальный бриф проекта"));
+    brief.append(createElement("p", "brief-intro", "Единое направление, собранное из выбранных референсов. Текст и рекомендации можно отредактировать."));
+
+    const briefHero = createElement("section", "brief-hero");
+    briefHero.append(createElement("span", "brief-hero-kicker", "КОНЦЕПЦИЯ"));
+    briefHero.append(createElement("h4", "", briefData.concept || briefData.visual_direction || "Визуальное направление проекта"));
+    if (briefData.target_audience && briefData.target_audience !== "Требует уточнения") {
+      briefHero.append(createElement("p", "", `Для кого: ${briefData.target_audience}`));
+    }
+    brief.append(briefHero);
+
+    const paletteData = Array.isArray(briefData.color_palette) ? briefData.color_palette : [];
+    if (paletteData.length) {
+      const palettePanel = createElement("section", "brief-visual-panel brief-palette-panel");
+      palettePanel.append(createElement("h4", "", "Цветовая палитра"));
+      const paletteStrip = createElement("div", "brief-palette-strip");
+      paletteData.forEach((item) => {
+        const color = createElement("article", "brief-palette-color");
+        const hex = /^#[0-9a-fA-F]{6}$/.test(item.hex || "") ? item.hex : "#777777";
+        const swatch = createElement("span", "brief-palette-swatch");
+        swatch.style.backgroundColor = hex;
+        color.append(swatch, createElement("strong", "", item.color || hex), createElement("small", "", `${hex}${item.usage ? ` · ${item.usage}` : ""}`));
+        paletteStrip.append(color);
+      });
+      palettePanel.append(paletteStrip);
+      brief.append(palettePanel);
+    }
+
+    const briefColumns = createElement("div", "brief-visual-grid");
+    [
+      ["Композиция", briefData.composition],
+      ["Типографика", briefData.typography],
+      ["Настроение", briefData.mood],
+      ["Визуальное направление", briefData.visual_direction],
+    ].filter(([, value]) => value).forEach(([title, value]) => {
+      const panel = createElement("article", "brief-visual-panel");
+      panel.append(createElement("h4", "", title), createElement("p", "", value));
+      briefColumns.append(panel);
+    });
+    if (briefColumns.childElementCount) brief.append(briefColumns);
+
+    const briefLists = createElement("div", "brief-visual-grid");
+    [
+      ["Ключевые элементы", briefData.key_elements],
+      ["Рекомендации к реализации", briefData.final_recommendations],
+    ].filter(([, values]) => Array.isArray(values) && values.length).forEach(([title, values]) => {
+      const panel = createElement("article", "brief-visual-panel");
+      panel.append(createElement("h4", "", title));
+      addList(panel, values, "brief-result-list");
+      briefLists.append(panel);
+    });
+    if (briefLists.childElementCount) brief.append(briefLists);
 
     const editors = [];
     const fields = [
@@ -805,7 +872,10 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
       editorFields.append(field);
       editors.push(editor);
     });
-    brief.append(editorFields);
+    const editDetails = document.createElement("details");
+    editDetails.className = "brief-edit-details";
+    editDetails.append(createElement("summary", "", "Редактировать текст брифа"), editorFields);
+    brief.append(editDetails);
 
     const actions = createElement("div", "brief-actions");
 
@@ -873,6 +943,22 @@ async function runAnalysis() {
     return;
   }
 
+  let proReferenceUrls = [];
+  if (activeCreationMode === "pro") {
+    const rawUrls = document.querySelector("#pro-reference-urls").value
+      .split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    try {
+      proReferenceUrls = [...new Set(rawUrls.map((value) => {
+        const parsed = new URL(value);
+        if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+        return parsed.href;
+      }))];
+    } catch {
+      setFeedback("Проверь ссылки: каждая должна начинаться с http:// или https://.");
+      return;
+    }
+  }
+
   const formData = new FormData();
   let projectId = null;
 
@@ -892,6 +978,16 @@ async function runAnalysis() {
     }
     projectId = projectPayload.data.id;
     activeProjectId = projectId;
+    if (proReferenceUrls.length) {
+      await Promise.all(proReferenceUrls.map(async (url) => {
+        const response = await fetch(`/api/projects/${projectId}/artifacts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "reference_link", payload: { url } }),
+        });
+        if (!response.ok) throw new Error("Не удалось сохранить одну из ссылок на референсы.");
+      }));
+    }
     for (const [kind, files] of [["object", selectedObjectImages], ["reference", selectedImages]]) {
       if (!files.length) continue;
       const assetData = new FormData();
@@ -1093,8 +1189,17 @@ async function openProjectWorkspace(projectId) {
     if (!artifacts.length) artifactList.append(createElement("p", "workspace-muted", "Анализ и бриф появятся после работы над проектом."));
     artifacts.forEach((artifact) => {
       const card = createElement("article", "workspace-artifact");
-      const title = { analysis: "Анализ", brief: "Дизайн-бриф", moodboard: "Moodboard", palette: "Цветовая палитра", typography: "Типографика" }[artifact.kind] || artifact.kind;
+      const title = { analysis: "Анализ", brief: "Дизайн-бриф", moodboard: "Moodboard", palette: "Цветовая палитра", typography: "Типографика", reference_link: "Источник референса" }[artifact.kind] || artifact.kind;
       card.append(createElement("strong", "", title));
+      if (artifact.kind === "reference_link" && /^https?:\/\//i.test(artifact.payload?.url || "")) {
+        const source = createElement("a", "workspace-source-link", artifact.payload.host || artifact.payload.url);
+        source.href = artifact.payload.url;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        card.append(source);
+        artifactList.append(card);
+        return;
+      }
       const summary = artifact.payload?.summary || artifact.payload?.concept || "Материал сохранён.";
       card.append(createElement("p", "", summary));
       artifactList.append(card);

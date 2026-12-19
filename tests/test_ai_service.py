@@ -9,6 +9,7 @@ from PIL import Image
 
 from backend.ai_service import (
     ReferenceAnalysisError,
+    _chat_json,
     _prepare_image,
     analyze_references,
     generate_design_brief,
@@ -25,6 +26,15 @@ def make_png(color=(230, 100, 40)):
 
 
 class ImagePreparationTests(unittest.TestCase):
+    def test_extreme_image_dimensions_are_rejected_before_decode(self):
+        with patch("backend.ai_service.Image.open") as open_image:
+            open_image.return_value.format = "PNG"
+            open_image.return_value.width = 10000
+            open_image.return_value.height = 10000
+            with self.assertRaisesRegex(ReferenceAnalysisError, "слишком большое разрешение"):
+                _prepare_image(b"header", "oversized.png")
+        open_image.return_value.load.assert_not_called()
+
     def test_image_is_converted_to_jpeg_and_palette_is_extracted(self):
         prepared, palette = _prepare_image(make_png(), "reference.png")
         self.assertEqual(prepared[:2], b"\xff\xd8")
@@ -268,6 +278,13 @@ class AnalysisTests(unittest.TestCase):
 
 
 class BriefTests(unittest.TestCase):
+    def test_invalid_model_json_is_retried_once(self):
+        with patch("backend.ai_service.chat", side_effect=["{broken", '{"reply":"исправил"}']) as model:
+            result = _chat_json("Верни JSON")
+        self.assertEqual(result, {"reply": "исправил"})
+        self.assertEqual(model.call_count, 2)
+        self.assertIn("некорректным", model.call_args.args[0])
+
     def test_text_only_analysis_returns_provisional_direction_without_claiming_url_review(self):
         response = {
             "summary": "Сдержанная айдентика с тёплым акцентом.",
@@ -391,7 +408,7 @@ class BriefTests(unittest.TestCase):
         self.assertIn("Сделай минималистично", prompt)
         self.assertIn("Поменял фон на тёмный", prompt)
         self.assertIn("new_image_attached", prompt)
-        self.assertEqual(mock_chat.call_args.kwargs["images"], [b"original", b"updated"])
+        self.assertEqual(mock_chat.call_args.args[1], [b"original", b"updated"])
 
 
 if __name__ == "__main__":

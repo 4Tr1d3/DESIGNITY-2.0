@@ -40,6 +40,9 @@ def analyze():
         language = "ru"
     description = (request.form.get("description") or "").strip()
 
+    if len(uploaded) > 10 or len(object_uploaded) > 10:
+        return jsonify({"success": False, "error": "Можно загрузить максимум 10 изображений каждого типа."}), 400
+
     if mode not in {"quick", "pro"}:
         return jsonify({"success": False, "error": "mode должен быть quick или pro."}), 400
     if mode == "quick" and not object_uploaded:

@@ -378,6 +378,10 @@ h1 span {
   font-size: 14px;
 }
 
+.ai-health-status { min-height: 18px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.ai-health-status.is-ready { color: #438d67; }
+.ai-health-status.is-unavailable { color: #b95337; }
+
 /* ДЕКОРАТИВНЫЕ ИЗОБРАЖЕНИЯ.
    Исходные PNG уже имеют нужную форму. Не задавать border, border-radius,
    overflow:hidden, object-fit:cover или дополнительную маску. */

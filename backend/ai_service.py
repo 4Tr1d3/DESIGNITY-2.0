@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 MIN_IMAGES = 2
 MAX_IMAGES = 10
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_PIXELS = 40_000_000
 MAX_IMAGE_SIDE = 1600
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 ANALYSIS_BATCH_SIZE = 3
@@ -80,6 +81,21 @@ def _extract_json(response_text: str) -> dict:
     return result
 
 
+def _chat_json(prompt: str, images: list[bytes] | None = None, **options) -> dict:
+    """Retry once when a successful model response is not valid JSON."""
+    for attempt in range(2):
+        retry_prompt = prompt if attempt == 0 else (
+            prompt + "\nПредыдущий ответ был некорректным. Верни заново один полный валидный JSON-объект без Markdown и пояснений."
+        )
+        result = chat(retry_prompt, images, **options) if images else chat(retry_prompt, images=None, **options)
+        try:
+            return _extract_json(result)
+        except ReferenceAnalysisError:
+            if attempt == 1:
+                raise
+    raise ReferenceAnalysisError("Нейросеть не вернула корректный JSON.")
+
+
 def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
     """Проверяет, нормализует изображение и извлекает реальные доминирующие цвета."""
     if not file_bytes:
@@ -92,6 +108,10 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
         if image.format not in ALLOWED_FORMATS:
             raise ReferenceAnalysisError(
                 f"Формат {filename} не поддерживается. Используйте JPEG, PNG или WEBP."
+            )
+        if image.width * image.height > MAX_IMAGE_PIXELS:
+            raise ReferenceAnalysisError(
+                f"Изображение {filename} имеет слишком большое разрешение. Уменьшите его и повторите загрузку."
             )
         image.load()
 
@@ -295,6 +315,8 @@ def analyze_references(
         raise ReferenceAnalysisError("Для анализа необходимо загрузить минимум 2 изображения.")
     if len(images) > MAX_IMAGES:
         raise ReferenceAnalysisError("Можно загрузить максимум 10 изображений.")
+    if len(object_images) > MAX_IMAGES:
+        raise ReferenceAnalysisError("Можно загрузить максимум 10 фотографий объекта.")
 
     prepared_records: list[tuple[str, bytes, bytes, list[str]]] = []
     file_errors: list[dict[str, str]] = []
@@ -341,8 +363,7 @@ def analyze_references(
         )
 
         try:
-            response_text = chat(prompt, batch_prepared, think=False, num_predict=IMAGE_ANALYSIS_NUM_PREDICT)
-            batch_result = _extract_json(response_text)
+            batch_result = _chat_json(prompt, batch_prepared, think=False, num_predict=IMAGE_ANALYSIS_NUM_PREDICT)
             batch_results.append(
                 _validate_analysis_shape(batch_result, batch_images, batch_palettes, language)
             )
@@ -371,13 +392,11 @@ def analyze_references(
             language,
         )
         try:
-            merge_response = chat(
+            result = _chat_json(
                 merge_prompt,
-                images=None,
                 think=False,
                 num_predict=MERGE_NUM_PREDICT,
             )
-            result = _extract_json(merge_response)
         except (OllamaClientError, ReferenceAnalysisError) as exc:
             logger.exception("Ошибка объединения результатов групп референсов.")
             raise ReferenceAnalysisError(
@@ -454,12 +473,12 @@ def analyze_references(
             + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
         )
         try:
-            quick_payload = _extract_json(chat(
+            quick_payload = _chat_json(
                 quick_prompt,
-                [image for _, image in prepared_objects],
+                images=[image for _, image in prepared_objects],
                 think=False,
                 num_predict=2200,
-            ))
+            )
         except (OllamaClientError, ReferenceAnalysisError) as exc:
             raise ReferenceAnalysisError(
                 f"Не удалось сформировать рекомендации для объекта. {exc}"
@@ -506,12 +525,11 @@ def generate_design_brief(
     project_context = project_context if isinstance(project_context, dict) else {}
     prompt = build_brief_prompt(analysis, clean_features, user_description, language, project_context)
     try:
-        response_text = chat(prompt, images=None, think=False, num_predict=2400)
+        result = _chat_json(prompt, think=False, num_predict=2400)
     except OllamaClientError as exc:
         logger.exception("Ошибка при генерации дизайн-брифа через Ollama.")
         raise ReferenceAnalysisError(str(exc)) from exc
 
-    result = _extract_json(response_text)
     required_fields = (
         "concept", "visual_direction", "target_audience", "color_palette",
         "typography", "composition", "mood", "key_elements", "final_recommendations",
@@ -566,12 +584,12 @@ def continue_project_work(
         has_new_image=bool(images),
     )
     try:
-        response = _extract_json(chat(
+        response = _chat_json(
             prompt,
             images=images or None,
             think=False,
             num_predict=1400,
-        ))
+        )
     except (OllamaClientError, ReferenceAnalysisError) as exc:
         raise ReferenceAnalysisError(f"Не удалось продолжить работу над проектом. {exc}") from exc
     reply = response.get("reply")
@@ -612,7 +630,7 @@ def generate_text_only_analysis(
         + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     )
     try:
-        result = _extract_json(chat(prompt, images=None, think=False, num_predict=1800))
+        result = _chat_json(prompt, think=False, num_predict=1800)
     except (OllamaClientError, ReferenceAnalysisError) as exc:
         raise ReferenceAnalysisError(f"Не удалось сформировать предварительное направление. {exc}") from exc
 

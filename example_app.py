@@ -24,6 +24,9 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 105 * 1024 * 1024
+app.config["PROJECT_UPLOAD_DIR"] = os.getenv(
+    "DESIGNITY_UPLOAD_DIR", str(BASE_DIR / "data" / "uploads")
+)
 app.register_blueprint(ai_bp)
 app.register_blueprint(projects_bp)
 

@@ -54,11 +54,35 @@
   </aside>
 
   <main class="main-content" id="create">
+    <div class="ambient-art" aria-hidden="true">
+      <div class="reference-art">
+        <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
+        <img class="reference-stairs" src="../assets/stairs-reference.png" alt="">
+        <img class="reference-architecture" src="../assets/arch.png" alt="">
+        <img class="reference-orbit" src="../assets/round.png" alt="">
+        <img class="reference-statue" src="../assets/STATUE%201.png" alt="">
+      </div>
+      <div class="decorative-cross cross-top"><span>✳</span></div>
+      <div class="decorative-cross cross-middle"><span>✳</span></div>
+      <div class="decorative-star star-top"><span>✦</span></div>
+      <div class="decorative-orbit orbit-top"></div>
+      <div class="decorative-orbit orbit-bottom"></div>
+    </div>
     <section class="projects-section" id="projects" hidden aria-live="polite">
       <div class="section-heading"><span>ОБЩЕЕ ПРОСТРАНСТВО</span><div class="heading-line"></div></div>
       <div class="projects-heading">
         <div><h1>Твои <span>проекты</span></h1><p>Один список для быстрых идей и профессиональной работы.</p></div>
         <button class="projects-new-button" id="new-project-button" type="button">Новый проект</button>
+      </div>
+      <div class="projects-summary" id="projects-summary" hidden>
+        <span id="projects-summary-mode" class="project-badge"></span>
+        <h2 id="projects-summary-name"></h2>
+        <p id="projects-summary-description"></p>
+        <div class="workspace-columns">
+          <section><h3>Файлы проекта</h3><div id="workspace-assets" class="workspace-items"></div></section>
+          <section><h3>Материалы</h3><div id="workspace-artifacts" class="workspace-items"></div></section>
+        </div>
+        <button id="projects-back-button" class="projects-new-button" type="button">К списку проектов</button>
       </div>
       <div class="projects-toolbar">
         <div class="project-mode-tabs" role="group" aria-label="Фильтр по режиму">
@@ -70,64 +94,6 @@
       <div id="projects-list" class="projects-grid"></div>
       <div id="projects-empty" class="projects-empty" hidden><h2>Пока нет проектов</h2><p>Создай проект в Quick или Pro — он появится здесь.</p><button type="button" class="projects-new-button" id="empty-new-project-button">Создать первый проект</button></div>
     </section>
-
-    <div class="reference-art" aria-hidden="true">
-      <!-- Изображения уже содержат собственную форму и обводку. Не добавлять им рамки или border-radius. -->
-      <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
-      <img class="reference-stairs" src="../assets/stairs-reference.png" alt="">
-      <img class="reference-architecture" src="../assets/arch.png" alt="">
-      <img class="reference-orbit" src="../assets/round.png" alt="">
-      <img class="reference-statue" src="../assets/STATUE%201.png" alt="">
-    </div>
-    <div class="decorative-cross cross-top">
-      <svg width="105" height="105" viewBox="0 0 95 95" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.583 87.2343L66.7411 15.5297" stroke="url(#paint0_linear_77_220)"/>
-        <path d="M16.3691 36.3061L88.0736 69.4643" stroke="url(#paint1_linear_77_220)"/>
-        <path d="M48.1373 50.9965L50.7919 50.0204L51.7679 52.6753L49.113 53.6512L48.1373 50.9965Z" fill="#FF7139"/>
-        <defs>
-        <linearGradient id="paint0_linear_77_220" x1="67.195" y1="15.7396" x2="34.0368" y2="87.4441" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.432692" stop-color="#FF7139"/>
-        <stop offset="0.620192" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="paint1_linear_77_220" x1="16.1592" y1="36.7599" x2="87.8637" y2="69.9181" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.466346" stop-color="#FF7139"/>
-        <stop offset="0.543269" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        </defs>
-      </svg>
-    </div>
-    <div class="decorative-cross cross-middle">
-        <svg width="105" height="105" viewBox="0 0 95 95" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.583 87.2343L66.7411 15.5297" stroke="url(#paint0_linear_77_220)"/>
-        <path d="M16.3691 36.3061L88.0736 69.4643" stroke="url(#paint1_linear_77_220)"/>
-        <path d="M48.1373 50.9965L50.7919 50.0204L51.7679 52.6753L49.113 53.6512L48.1373 50.9965Z" fill="#FF7139"/>
-        <defs>
-        <linearGradient id="paint0_linear_77_220" x1="67.195" y1="15.7396" x2="34.0368" y2="87.4441" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.432692" stop-color="#FF7139"/>
-        <stop offset="0.620192" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="paint1_linear_77_220" x1="16.1592" y1="36.7599" x2="87.8637" y2="69.9181" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.466346" stop-color="#FF7139"/>
-        <stop offset="0.543269" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        </defs>
-      </svg>
-    </div>
-    <div class="decorative-star star-top">
-      <svg width="83" height="106" viewBox="0 0 83 106" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M54.4937 -8.64267e-06C43.183 53.3518 43.183 53.3518 82.4403 63.2098C42.1998 57.2672 42.1998 57.2673 27.9465 105.718C38.274 56.2814 38.274 56.2814 -0.000125349 42.5079C39.2572 52.366 39.2572 52.366 54.4937 -8.64267e-06Z" fill="#FF7139"/>
-      </svg>
-    </div>
-    <div class="decorative-orbit orbit-top"></div>
-    <div class="decorative-orbit orbit-bottom"></div>
 
     <section class="create-panel" id="create-panel">
       <div class="section-heading">

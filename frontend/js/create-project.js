@@ -20,6 +20,7 @@ let rejectedFiles = [];
 let latestAnalysis = null;
 let analysisInProgress = false;
 let activeCreationMode = "quick";
+let activeProjectId = null;
 const previewUrls = new Set();
 
 function setFeedback(message, isError = true) {
@@ -588,6 +589,14 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
       briefData = payload.data || {};
     }
 
+    if (latestAnalysis && activeProjectId) {
+      fetch(`/api/projects/${activeProjectId}/artifacts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "brief", payload: briefData }),
+      }).catch(() => console.warn("Не удалось сохранить бриф в проекте."));
+    }
+
     const brief = createElement("section", "result-card brief-card");
 
     brief.append(createElement("h3", "", "Твой дизайн-бриф"));
@@ -719,6 +728,15 @@ async function runAnalysis() {
       throw new Error(projectPayload.error || "Не удалось сохранить проект.");
     }
     projectId = projectPayload.data.id;
+    activeProjectId = projectId;
+    const assetData = new FormData();
+    selectedImages.forEach((file) => assetData.append("files", file));
+    assetData.append("kind", "reference");
+    const assetResponse = await fetch(`/api/projects/${projectId}/assets`, { method: "POST", body: assetData });
+    const assetPayload = await assetResponse.json();
+    if (!assetResponse.ok || !assetPayload.success) {
+      throw new Error(assetPayload.error || "Не удалось сохранить изображения проекта.");
+    }
   } catch (error) {
     setFeedback(error.message || "Не удалось сохранить проект.");
     return;
@@ -757,6 +775,15 @@ async function runAnalysis() {
     }
 
     latestAnalysis = payload.data;
+
+    const artifactResponse = await fetch(`/api/projects/${projectId}/artifacts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "analysis", payload: latestAnalysis }),
+    });
+    if (!artifactResponse.ok) {
+      console.warn("Не удалось сохранить анализ в проекте.");
+    }
 
     renderAnalysis(latestAnalysis);
 
@@ -797,6 +824,9 @@ const projectsCount = document.querySelector("#projects-count");
 const projectDialog = document.querySelector("#project-dialog");
 const projectForm = document.querySelector("#project-form");
 const projectFormError = document.querySelector("#project-form-error");
+const projectsToolbar = document.querySelector(".projects-toolbar");
+const projectsGrid = document.querySelector("#projects-list");
+const projectsSummary = document.querySelector("#projects-summary");
 
 let historyEntries = [];
 let savedProjects = [];
@@ -836,8 +866,13 @@ function renderProjects() {
     selectedProjectMode === "all" || project.mode === selectedProjectMode
   );
   projectsList.replaceChildren();
+  projectsList.hidden = false;
+  projectsSummary.hidden = true;
+  projectsToolbar.hidden = false;
+  projectsEmpty.hidden = visible.length > 0;
   projectsCount.textContent = `${visible.length} ${visible.length === 1 ? "проект" : "проектов"}`;
   projectsEmpty.hidden = visible.length > 0;
+  document.querySelector("#projects-toolbar");
 
   visible.forEach((project) => {
     const card = createElement("article", "project-card");
@@ -850,8 +885,53 @@ function renderProjects() {
     const footer = createElement("div", "project-card-footer");
     footer.append(createElement("span", "", project.mode === "quick" ? "Пространство идей" : "Рабочее пространство"));
     card.append(footer);
+    const open = createElement("button", "project-open-button", "Открыть проект ↗");
+    open.type = "button";
+    open.addEventListener("click", () => openProjectWorkspace(project.id));
+    card.append(open);
     projectsList.append(card);
   });
+}
+
+async function openProjectWorkspace(projectId) {
+  try {
+    const response = await fetch(`/api/projects/${projectId}`);
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось открыть проект.");
+    const { project, assets, artifacts } = payload.data;
+    document.querySelector("#projects-summary-name").textContent = project.name;
+    document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
+    const badge = document.querySelector("#projects-summary-mode");
+    badge.className = `project-badge is-${project.mode}`;
+    badge.textContent = project.mode === "quick" ? "QUICK MODE" : "PRO MODE";
+    const assetList = document.querySelector("#workspace-assets");
+    assetList.replaceChildren();
+    if (!assets.length) assetList.append(createElement("p", "workspace-muted", "Файлов пока нет."));
+    assets.forEach((asset) => {
+      const link = createElement("a", "workspace-item", `${asset.kind === "object" ? "Объект" : "Референс"}: ${asset.filename}`);
+      link.href = `/api/projects/${projectId}/assets/${asset.id}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      assetList.append(link);
+    });
+    const artifactList = document.querySelector("#workspace-artifacts");
+    artifactList.replaceChildren();
+    if (!artifacts.length) artifactList.append(createElement("p", "workspace-muted", "Анализ и бриф появятся после работы над проектом."));
+    artifacts.forEach((artifact) => {
+      const card = createElement("article", "workspace-artifact");
+      const title = { analysis: "Анализ", brief: "Дизайн-бриф", moodboard: "Moodboard", palette: "Цветовая палитра", typography: "Типографика" }[artifact.kind] || artifact.kind;
+      card.append(createElement("strong", "", title));
+      const summary = artifact.payload?.summary || artifact.payload?.concept || "Материал сохранён.";
+      card.append(createElement("p", "", summary));
+      artifactList.append(card);
+    });
+    projectsList.hidden = true;
+    projectsEmpty.hidden = true;
+    projectsToolbar.hidden = true;
+    projectsSummary.hidden = false;
+  } catch (error) {
+    setFeedback(error.message || "Не удалось открыть проект.");
+  }
 }
 
 async function loadProjects() {
@@ -909,6 +989,7 @@ async function createProject(event) {
 }
 
 navProjectsLink.addEventListener("click", (event) => { event.preventDefault(); showProjectsView(); });
+document.querySelector("#projects-back-button").addEventListener("click", renderProjects);
 document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());

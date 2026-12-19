@@ -1,6 +1,11 @@
 """HTTP boundary for the shared project system."""
 
-from flask import Blueprint, current_app, jsonify, request
+import json
+import uuid
+from pathlib import Path
+
+from flask import Blueprint, current_app, jsonify, request, send_file
+from werkzeug.utils import secure_filename
 
 from .projects import ProjectValidationError
 
@@ -31,10 +36,10 @@ def create_project():
 
 @projects_bp.get("/api/projects/<project_id>")
 def get_project(project_id):
-    project = _repository().get(project_id)
-    if project is None:
+    workspace = _repository().get_workspace(project_id)
+    if workspace is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
-    return jsonify({"success": True, "data": project}), 200
+    return jsonify({"success": True, "data": workspace}), 200
 
 
 @projects_bp.patch("/api/projects/<project_id>")
@@ -46,3 +51,78 @@ def update_project(project_id):
     if project is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
     return jsonify({"success": True, "data": project}), 200
+
+
+@projects_bp.post("/api/projects/<project_id>/assets")
+def upload_project_assets(project_id):
+    project = _repository().get(project_id)
+    if project is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    files = request.files.getlist("files")
+    kind = request.form.get("kind", "reference")
+    if kind not in {"object", "reference"}:
+        return jsonify({"success": False, "error": "kind должен быть object или reference."}), 400
+    if not files or any(not item.filename for item in files):
+        return jsonify({"success": False, "error": "Выберите хотя бы один файл."}), 400
+
+    root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads"))
+    stored = []
+    for item in files:
+        if not item.mimetype.startswith("image/"):
+            return jsonify({"success": False, "error": "Разрешены только изображения."}), 400
+        content = item.read()
+        if not content or len(content) > 10 * 1024 * 1024:
+            return jsonify({"success": False, "error": "Изображение пустое или превышает 10 МБ."}), 400
+        safe_name = secure_filename(item.filename) or "image"
+        relative = Path(project_id) / f"{uuid.uuid4().hex}_{safe_name}"
+        destination = root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        asset = _repository().add_asset(
+            project_id, kind=kind, filename=safe_name,
+            content_type=item.mimetype, storage_path=str(destination),
+        )
+        if asset is None:
+            destination.unlink(missing_ok=True)
+            return jsonify({"success": False, "error": "Проект не найден."}), 404
+        stored.append({key: asset[key] for key in ("id", "kind", "filename", "content_type", "created_at")})
+    return jsonify({"success": True, "data": stored}), 201
+
+
+@projects_bp.get("/api/projects/<project_id>/assets/<asset_id>")
+def get_project_asset(project_id, asset_id):
+    project = _repository().get(project_id)
+    if project is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    # Resolve storage path through the DB, but expose content only for project assets.
+    with _repository()._connection() as connection:
+        row = connection.execute(
+            "SELECT storage_path, content_type, filename FROM project_assets WHERE id = ? AND project_id = ?",
+            (asset_id, project_id),
+        ).fetchone()
+    if row is None:
+        return jsonify({"success": False, "error": "Файл не найден."}), 404
+    path = Path(row["storage_path"]).resolve()
+    root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads")).resolve()
+    if root not in path.parents or not path.is_file():
+        return jsonify({"success": False, "error": "Файл не найден."}), 404
+    return send_file(path, mimetype=row["content_type"], as_attachment=True, download_name=row["filename"])
+
+
+@projects_bp.post("/api/projects/<project_id>/artifacts")
+def save_project_artifact(project_id):
+    payload = request.get_json(silent=True) or {}
+    kind = payload.get("kind")
+    if kind not in {"analysis", "brief", "moodboard", "palette", "typography"}:
+        return jsonify({"success": False, "error": "Недопустимый тип материала проекта."}), 400
+    artifact_payload = payload.get("payload")
+    if not isinstance(artifact_payload, dict):
+        return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
+    artifact = _repository().add_artifact(
+        project_id, kind=kind,
+        payload=json.dumps(artifact_payload, ensure_ascii=False, separators=(",", ":")),
+    )
+    if artifact is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    artifact["payload"] = artifact_payload
+    return jsonify({"success": True, "data": artifact}), 201

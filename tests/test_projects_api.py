@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 import os
+import io
 from pathlib import Path
 
 import example_app
@@ -65,3 +66,28 @@ class ProjectsApiTests(unittest.TestCase):
         self.assertEqual(updated.get_json()["data"]["name"], "Финальный бриф")
         self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 200)
         self.assertEqual(self.client.get("/api/projects/missing").status_code, 404)
+
+    def test_uploads_asset_and_persists_artifact_in_workspace(self):
+        created = self.client.post("/api/projects", json={"name": "Тест", "mode": "quick"})
+        project_id = created.get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+
+        uploaded = self.client.post(
+            f"/api/projects/{project_id}/assets",
+            data={"kind": "object", "files": (io.BytesIO(b"fake-image-data"), "room.png", "image/png")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(uploaded.status_code, 201)
+        asset = uploaded.get_json()["data"][0]
+        downloaded = self.client.get(f"/api/projects/{project_id}/assets/{asset['id']}")
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertEqual(downloaded.data, b"fake-image-data")
+
+        saved = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "analysis", "payload": {"summary": "Светлая палитра"},
+        })
+        self.assertEqual(saved.status_code, 201)
+        workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
+        self.assertEqual(workspace["assets"][0]["filename"], "room.png")
+        self.assertEqual(workspace["artifacts"][0]["payload"]["summary"], "Светлая палитра")

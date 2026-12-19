@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -46,6 +47,26 @@ class ProjectRepository:
                     updated_at TEXT NOT NULL
                 )
                 """
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS project_assets (
+                    id TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    content_type TEXT NOT NULL,
+                    storage_path TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS project_artifacts (
+                    id TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )"""
             )
 
     @staticmethod
@@ -144,3 +165,59 @@ class ProjectRepository:
                 "SELECT * FROM projects WHERE id = ?", (project_id,)
             ).fetchone()
         return self._serialize(row)
+
+    def add_asset(self, project_id: str, *, kind: str, filename: str,
+                  content_type: str, storage_path: str) -> dict | None:
+        asset = {
+            "id": str(uuid.uuid4()), "project_id": project_id, "kind": kind,
+            "filename": filename, "content_type": content_type,
+            "storage_path": storage_path,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self._connection() as connection:
+            if connection.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                return None
+            connection.execute(
+                """INSERT INTO project_assets
+                   (id, project_id, kind, filename, content_type, storage_path, created_at)
+                   VALUES (:id, :project_id, :kind, :filename, :content_type, :storage_path, :created_at)""",
+                asset,
+            )
+        return asset
+
+    def add_artifact(self, project_id: str, *, kind: str, payload: str) -> dict | None:
+        artifact = {
+            "id": str(uuid.uuid4()), "project_id": project_id, "kind": kind,
+            "payload": payload, "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self._connection() as connection:
+            if connection.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                return None
+            connection.execute(
+                """INSERT INTO project_artifacts (id, project_id, kind, payload, created_at)
+                   VALUES (:id, :project_id, :kind, :payload, :created_at)""",
+                artifact,
+            )
+        return artifact
+
+    def get_workspace(self, project_id: str) -> dict | None:
+        with self._connection() as connection:
+            project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            if project is None:
+                return None
+            assets = connection.execute(
+                "SELECT id, kind, filename, content_type, created_at FROM project_assets WHERE project_id = ? ORDER BY created_at",
+                (project_id,),
+            ).fetchall()
+            artifacts = connection.execute(
+                "SELECT id, kind, payload, created_at FROM project_artifacts WHERE project_id = ? ORDER BY created_at",
+                (project_id,),
+            ).fetchall()
+        artifact_items = [dict(row) for row in artifacts]
+        for item in artifact_items:
+            try:
+                item["payload"] = json.loads(item["payload"])
+            except (TypeError, json.JSONDecodeError):
+                item["payload"] = {}
+        return {"project": dict(project), "assets": [dict(row) for row in assets],
+                "artifacts": artifact_items}

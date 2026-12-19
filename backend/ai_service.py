@@ -20,10 +20,11 @@ logger = logging.getLogger(__name__)
 MIN_IMAGES = 2
 MAX_IMAGES = 10
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_IMAGE_SIDE = 1600
+MAX_IMAGE_SIDE = 1280
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
-ANALYSIS_BATCH_SIZE = 3
-MERGE_NUM_PREDICT = 2800
+ANALYSIS_BATCH_SIZE = 4
+IMAGE_ANALYSIS_NUM_PREDICT = 3200
+MERGE_NUM_PREDICT = 1600
 
 
 class ReferenceAnalysisError(Exception):
@@ -121,7 +122,7 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
             image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
 
         output = BytesIO()
-        image.save(output, format="JPEG", quality=88, optimize=True)
+        image.save(output, format="JPEG", quality=84)
         return output.getvalue(), dominant_colors
 
     except ReferenceAnalysisError:
@@ -339,7 +340,7 @@ def analyze_references(
         )
 
         try:
-            response_text = chat(prompt, batch_prepared, think=False, num_predict=5500)
+            response_text = chat(prompt, batch_prepared, think=False, num_predict=IMAGE_ANALYSIS_NUM_PREDICT)
             batch_result = _extract_json(response_text)
             batch_results.append(
                 _validate_analysis_shape(batch_result, batch_images, batch_palettes, language)

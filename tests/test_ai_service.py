@@ -30,6 +30,13 @@ class ImagePreparationTests(unittest.TestCase):
         self.assertTrue(palette)
         self.assertEqual(palette[0], "#E66428")
 
+    def test_large_reference_is_resized_before_model_inference(self):
+        buffer = BytesIO()
+        Image.new("RGB", (2400, 1200), (120, 130, 140)).save(buffer, format="JPEG")
+        prepared, _ = _prepare_image(buffer.getvalue(), "large.jpg")
+        with Image.open(BytesIO(prepared)) as image:
+            self.assertEqual(image.size, (1280, 640))
+
     def test_empty_image_is_rejected(self):
         with self.assertRaises(ReferenceAnalysisError):
             _prepare_image(b"", "empty.png")
@@ -95,16 +102,17 @@ class AnalysisTests(unittest.TestCase):
                 ]
                 self.assertEqual(
                     [len(call.args[1]) for call in image_calls],
-                    [3] * ((image_count + 2) // 3) if image_count > 3 else [image_count],
+                    [4] * (image_count // 4) + ([image_count % 4] if image_count % 4 else [])
+                    if image_count > 4 else [image_count],
                 )
-                self.assertTrue(all(call.kwargs["num_predict"] == 5500 for call in image_calls))
+                self.assertTrue(all(call.kwargs["num_predict"] == 3200 for call in image_calls))
                 if image_count > 3:
                     merge_calls = [
                         call for call in mock_chat.call_args_list
                         if len(call.args) == 1 and call.kwargs.get("images") is None
                     ]
                     self.assertEqual(len(merge_calls), 1)
-                    self.assertEqual(merge_calls[0].kwargs["num_predict"], 2800)
+                    self.assertEqual(merge_calls[0].kwargs["num_predict"], 1600)
                     self.assertLess(len(merge_calls[0].args[0]), 12000)
                 self.assertEqual(len(result["images_analysis"]), image_count)
 

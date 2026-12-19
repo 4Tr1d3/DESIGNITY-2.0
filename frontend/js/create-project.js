@@ -61,7 +61,8 @@ const UI_TRANSLATIONS = {
   "Сохранение в историю отключено в настройках.": "Saving to history is disabled in Settings.", "Проект создан.": "Project created.", "Без описания": "No description", "Описание пока не добавлено.": "No description added yet.", "Пространство идей": "Idea space", "Рабочее пространство": "Workspace",
   "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board",
   "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette.",
-  "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes"
+  "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes",
+  "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached image", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You"
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -1278,6 +1279,7 @@ let currentPaletteArtifactId = null;
 let currentPalette = [];
 let currentTypographyArtifactId = null;
 let currentTypography = { style: "", recommendations: "", roles: [] };
+let activeWorkspaceProjectId = null;
 const TYPE_FAMILIES = ["system-ui, sans-serif", "Arial, sans-serif", "Georgia, serif", "Trebuchet MS, sans-serif", "Courier New, monospace"];
 const DEFAULT_TYPE_ROLES = [
   { role: "heading", family: "Georgia, serif", size: 40 },
@@ -1325,6 +1327,66 @@ function updateTypographyPreview() {
   preview.querySelector("strong").style.cssText = `font-family:${heading.family};font-size:${heading.size}px`;
   preview.querySelector("p").style.cssText = `font-family:${body.family};font-size:${body.size}px`;
   preview.querySelector("span").style.cssText = `font-family:${accent.family};font-size:${accent.size}px`;
+}
+
+function renderProjectChat(messages, projectId) {
+  const log = document.querySelector("#project-chat-messages");
+  log.replaceChildren();
+  if (!messages.length) {
+    log.append(createElement("p", "workspace-muted project-chat-empty", "История продолжения появится здесь после первого сообщения."));
+    return;
+  }
+  messages.forEach((message) => {
+    if (!message || !["user", "assistant"].includes(message.role)) return;
+    const bubble = createElement("article", `project-chat-message is-${message.role}`);
+    bubble.append(createElement("span", "project-chat-role", message.role === "user" ? "Ты" : "Designity AI"));
+    bubble.append(createElement("p", "", message.content || ""));
+    if (message.image_asset_id) {
+      const image = document.createElement("img");
+      image.src = `/api/projects/${projectId}/assets/${message.image_asset_id}?inline=1`;
+      image.alt = translateText("Фото с обновлением");
+      image.loading = "lazy";
+      bubble.append(image);
+    }
+    log.append(bubble);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function submitProjectChat(event) {
+  event.preventDefault();
+  const messageInput = document.querySelector("#project-chat-message");
+  const imageInput = document.querySelector("#project-chat-image");
+  const send = document.querySelector("#project-chat-send");
+  const status = document.querySelector("#project-chat-status");
+  const message = messageInput.value.trim();
+  if (!activeWorkspaceProjectId || !message) {
+    if (!message) status.textContent = translateText("Напиши пожелание, чтобы продолжить работу.");
+    return;
+  }
+  const formData = new FormData();
+  formData.append("message", message);
+  formData.append("language", appSettings.language);
+  if (imageInput.files[0]) formData.append("image", imageInput.files[0]);
+  send.disabled = true;
+  messageInput.disabled = true;
+  status.textContent = translateText("ИИ продолжает работу над проектом…");
+  try {
+    const response = await fetch(`/api/projects/${activeWorkspaceProjectId}/continue`, { method: "POST", body: formData });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось продолжить работу над проектом.");
+    renderProjectChat(payload.data.messages || [], activeWorkspaceProjectId);
+    messageInput.value = "";
+    imageInput.value = "";
+    document.querySelector("#project-chat-file-name").textContent = "";
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = error.message || "Не удалось продолжить работу над проектом.";
+  } finally {
+    send.disabled = false;
+    messageInput.disabled = false;
+    messageInput.focus();
+  }
 }
 
 async function saveTypographyStudio() {
@@ -1645,6 +1707,7 @@ async function openProjectWorkspace(projectId) {
     const payload = await response.json();
     if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось открыть проект.");
     const { project, assets, artifacts } = payload.data;
+    activeWorkspaceProjectId = projectId;
     currentMoodboardProjectId = projectId;
     currentMoodboardAssets = assets.filter((asset) => asset.kind === "reference");
     const moodboardArtifact = artifacts.find((artifact) => artifact.kind === "moodboard");
@@ -1675,6 +1738,8 @@ async function openProjectWorkspace(projectId) {
     document.querySelector("#typography-studio").hidden = project.mode !== "pro";
     document.querySelector("#typography-studio-status").textContent = "";
     renderTypographyStudio();
+    const conversation = artifacts.find((artifact) => artifact.kind === "conversation");
+    renderProjectChat(conversation?.payload?.messages || [], projectId);
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
     const badge = document.querySelector("#projects-summary-mode");
@@ -1836,6 +1901,10 @@ document.querySelector("#color-studio-add").addEventListener("click", () => {
 });
 document.querySelector("#color-studio-save").addEventListener("click", saveColorPalette);
 document.querySelector("#typography-studio-save").addEventListener("click", saveTypographyStudio);
+document.querySelector("#project-chat-form").addEventListener("submit", submitProjectChat);
+document.querySelector("#project-chat-image").addEventListener("change", (event) => {
+  document.querySelector("#project-chat-file-name").textContent = event.target.files[0]?.name || "";
+});
 document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());

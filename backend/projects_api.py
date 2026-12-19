@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
+from .ai_service import ReferenceAnalysisError, _prepare_image, continue_project_work
 from .projects import ProjectValidationError
 
 projects_bp = Blueprint("designity_projects", __name__)
@@ -75,6 +76,120 @@ def get_project(project_id):
     if workspace is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
     return jsonify({"success": True, "data": workspace}), 200
+
+
+@projects_bp.post("/api/projects/<project_id>/continue")
+def continue_project(project_id):
+    repository = _repository()
+    workspace = repository.get_workspace(project_id)
+    if workspace is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    message = (request.form.get("message") or "").strip()
+    language = (request.form.get("language") or "ru").strip().lower()
+    if language not in {"ru", "en"}:
+        language = "ru"
+    if not message or len(message) > 2000:
+        return jsonify({"success": False, "error": "Напиши сообщение до 2000 символов."}), 400
+
+    artifacts = workspace["artifacts"]
+    analysis = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "analysis"), {})
+    brief = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "brief"), {})
+    palette = next((item["payload"].get("colors", []) for item in reversed(artifacts) if item["kind"] == "palette"), None)
+    typography = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "typography"), None)
+    moodboard = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "moodboard"), {})
+    conversation_artifact = next((item for item in reversed(artifacts) if item["kind"] == "conversation"), None)
+    conversation = conversation_artifact.get("payload", {}) if conversation_artifact else {}
+    history = conversation.get("messages", []) if isinstance(conversation, dict) else []
+    if not isinstance(history, list):
+        history = []
+
+    uploaded_image = request.files.get("image")
+    image_bytes = None
+    prepared_image = None
+    if uploaded_image and uploaded_image.filename:
+        if uploaded_image.mimetype not in {"image/jpeg", "image/png", "image/webp"}:
+            return jsonify({"success": False, "error": "Поддерживаются JPG, PNG и WEBP."}), 400
+        image_bytes = uploaded_image.read(10 * 1024 * 1024 + 1)
+        if len(image_bytes) > 10 * 1024 * 1024:
+            return jsonify({"success": False, "error": "Фото должно быть меньше 10 МБ."}), 400
+        try:
+            prepared_image, _ = _prepare_image(image_bytes, uploaded_image.filename)
+        except ReferenceAnalysisError as exc:
+            return jsonify({"success": False, "error": str(exc)}), 400
+
+    model_images = []
+    if workspace["project"]["mode"] == "quick":
+        root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads")).resolve()
+        with repository._connection() as connection:
+            original = connection.execute(
+                "SELECT storage_path, filename FROM project_assets WHERE project_id = ? AND kind = 'object' ORDER BY created_at LIMIT 1",
+                (project_id,),
+            ).fetchone()
+        if original:
+            original_path = Path(original["storage_path"]).resolve()
+            if root in original_path.parents and original_path.is_file():
+                try:
+                    original_image, _ = _prepare_image(original_path.read_bytes(), original["filename"])
+                    model_images.append(original_image)
+                except ReferenceAnalysisError:
+                    pass
+    if prepared_image:
+        model_images.append(prepared_image)
+
+    context = {
+        "palette": palette if palette is not None else analysis.get("color_palette", []),
+        "typography": typography if typography is not None else analysis.get("typography", {}),
+        "moodboard_notes": [
+            item.get("text", "") for item in (moodboard.get("items", []) if isinstance(moodboard, dict) else [])
+            if isinstance(item, dict) and item.get("type") == "note"
+        ],
+    }
+    try:
+        reply = continue_project_work(
+            project=workspace["project"], analysis=analysis, brief=brief,
+            project_context=context, history=history, user_message=message,
+            images=model_images or ([prepared_image] if prepared_image else None),
+            language=language,
+        )
+    except ReferenceAnalysisError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 502
+
+    image_asset_id = None
+    if image_bytes and uploaded_image:
+        safe_name = secure_filename(uploaded_image.filename) or "iteration-image"
+        root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads"))
+        destination = root / project_id / f"{uuid.uuid4().hex}_{safe_name}"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(image_bytes)
+        asset = repository.add_asset(
+            project_id, kind="iteration", filename=safe_name,
+            content_type=uploaded_image.mimetype, storage_path=str(destination),
+        )
+        if asset is None:
+            destination.unlink(missing_ok=True)
+            return jsonify({"success": False, "error": "Не удалось сохранить фото проекта."}), 404
+        image_asset_id = asset["id"]
+
+    messages = [item for item in history if isinstance(item, dict)][-22:]
+    messages.extend([
+        {"role": "user", "content": message, "image_asset_id": image_asset_id},
+        {"role": "assistant", "content": reply},
+    ])
+    payload = {"messages": messages[-24:]}
+    if conversation_artifact:
+        saved = repository.update_artifact(
+            project_id, conversation_artifact["id"],
+            payload=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            kind="conversation",
+        )
+    else:
+        saved = repository.add_artifact(
+            project_id, kind="conversation",
+            payload=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+        )
+    if saved is None:
+        return jsonify({"success": False, "error": "Не удалось сохранить диалог проекта."}), 404
+    return jsonify({"success": True, "data": {"messages": payload["messages"], "image_asset_id": image_asset_id}}), 200
 
 
 @projects_bp.patch("/api/projects/<project_id>")

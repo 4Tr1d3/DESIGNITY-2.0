@@ -1249,6 +1249,25 @@ textarea:focus-visible {
 .typography-sample span { color: #aa5337; letter-spacing: .12em; }
 .typography-studio-status { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .brief-project-tools-note { margin: 14px 0; padding: 12px 15px; border-left: 3px solid var(--orange); border-radius: 0 9px 9px 0; background: rgba(255,105,56,.1); color: var(--foreground); font-size: 13px; }
+.project-chat { margin: 28px 0; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: rgba(25,23,21,.96); }
+.project-chat-heading h3 { margin: 0 0 7px; }
+.project-chat-heading p { max-width: 720px; margin: 0; line-height: 1.5; }
+.project-chat-messages { display: flex; max-height: 440px; min-height: 85px; flex-direction: column; gap: 10px; overflow-y: auto; margin: 18px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10,10,9,.55); }
+.project-chat-empty { margin: auto; text-align: center; }
+.project-chat-message { width: min(88%, 680px); padding: 12px 15px; border: 1px solid var(--line); border-radius: 13px; background: #211e1b; }
+.project-chat-message.is-user { align-self: flex-end; border-color: rgba(255,105,56,.45); background: rgba(255,105,56,.1); }
+.project-chat-message.is-assistant { align-self: flex-start; }
+.project-chat-role { color: var(--orange); font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.project-chat-message p { margin: 6px 0 0; color: var(--foreground); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-chat-message img { display: block; max-width: min(100%, 300px); max-height: 240px; margin-top: 9px; border-radius: 8px; object-fit: cover; }
+.project-chat-form textarea { width: 100%; min-height: 74px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 11px; background: #171513; color: var(--foreground); font: 13px/1.5 var(--font); resize: vertical; }
+.project-chat-controls { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.project-chat-attach { display: inline-flex; min-height: 38px; align-items: center; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.project-chat-attach:hover { border-color: var(--orange); color: var(--foreground); }
+.project-chat-attach input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.project-chat-controls button { min-height: 40px; margin-left: auto; padding: 0 19px; border: 0; border-radius: 22px; background: var(--orange); color: #171310; font: 800 13px var(--font); cursor: pointer; }
+.project-chat-controls button:disabled { opacity: .6; cursor: wait; }
+.project-chat-status { min-height: 17px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
 .settings-section { position: relative; z-index: 2; min-height: calc(100vh - 150px); }
 .settings-section[hidden] { display: none; }
@@ -1341,6 +1360,11 @@ html[data-theme="light"] .typography-studio { background: rgba(255,253,250,.96);
 html[data-theme="light"] .typography-studio > textarea,
 html[data-theme="light"] .typography-control select { background: #fff; color: #28221e; }
 html[data-theme="light"] .typography-role-row { background: #fffdfa; }
+html[data-theme="light"] .project-chat { background: rgba(255,253,250,.96); }
+html[data-theme="light"] .project-chat-messages { background: #f2ede7; }
+html[data-theme="light"] .project-chat-message { background: #fffdfa; }
+html[data-theme="light"] .project-chat-form textarea { background: #fff; color: #28221e; }
+html[data-theme="light"] .project-chat-message.is-user { background: #fff0e8; }
 html[data-theme="light"] .quick-change { background: #f1ece7; }
 html[data-theme="light"] .pro-reference-links textarea { background: #fff; color: #211d1a; border-color: #d3cbc3; }
 html[data-theme="light"] .quick-context-fields label { color: #514840; }
@@ -1385,6 +1409,9 @@ html[data-theme="light"] .project-cancel-button { color: #332d28; }
 @media (max-width: 600px) {
   .color-studio-toolbar { align-items: flex-start; flex-direction: column; }
   .typography-studio-toolbar { align-items: flex-start; flex-direction: column; }
+  .project-chat-controls { align-items: stretch; flex-wrap: wrap; }
+  .project-chat-controls button { width: 100%; margin-left: 0; }
+  .project-chat-message { width: 96%; }
   .typography-role-row { grid-template-columns: 1fr 1fr; }
   .typography-role-label { grid-column: 1 / -1; }
   .color-studio-row { grid-template-columns: 40px 1fr auto; }

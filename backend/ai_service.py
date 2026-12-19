@@ -12,6 +12,7 @@ from .ollama_client import OllamaClientError, chat
 from .prompts import (
     build_analysis_merge_prompt,
     build_brief_prompt,
+    build_project_followup_prompt,
     build_reference_analysis_prompt,
 )
 
@@ -535,6 +536,48 @@ def generate_design_brief(
 
     logger.info("Дизайн-бриф сформирован с учётом %s выбранных характеристик.", len(clean_features))
     return result
+
+
+def continue_project_work(
+    *,
+    project: dict,
+    analysis: dict,
+    brief: dict,
+    project_context: dict,
+    history: list[dict],
+    user_message: str,
+    images: list[bytes] | None = None,
+    language: str = "ru",
+) -> str:
+    """Continue a saved Quick/Pro project using its history and current design decisions."""
+    message = str(user_message or "").strip()
+    if not message:
+        raise ReferenceAnalysisError("Напиши, что нужно изменить или продолжить.")
+    if len(message) > 2000:
+        raise ReferenceAnalysisError("Сообщение не должно быть длиннее 2000 символов.")
+    prompt = build_project_followup_prompt(
+        project=project,
+        analysis=analysis if isinstance(analysis, dict) else {},
+        brief=brief if isinstance(brief, dict) else {},
+        project_context=project_context if isinstance(project_context, dict) else {},
+        history=history if isinstance(history, list) else [],
+        user_message=message,
+        language=language,
+        has_new_image=bool(images),
+    )
+    try:
+        response = _extract_json(chat(
+            prompt,
+            images=images or None,
+            think=False,
+            num_predict=1400,
+        ))
+    except (OllamaClientError, ReferenceAnalysisError) as exc:
+        raise ReferenceAnalysisError(f"Не удалось продолжить работу над проектом. {exc}") from exc
+    reply = response.get("reply")
+    if not isinstance(reply, str) or not reply.strip():
+        raise ReferenceAnalysisError("ИИ вернул пустой ответ. Попробуй уточнить пожелание.")
+    return reply.strip()[:4000]
 
 
 def generate_text_only_analysis(

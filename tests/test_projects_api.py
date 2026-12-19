@@ -6,6 +6,7 @@ import os
 import io
 from unittest.mock import patch
 from pathlib import Path
+from PIL import Image
 
 import example_app
 from backend.projects import ProjectRepository
@@ -29,6 +30,12 @@ class ProjectsApiTests(unittest.TestCase):
     def _restore_upload_dir(self):
         if self._previous_upload_dir is not None:
             example_app.app.config["PROJECT_UPLOAD_DIR"] = self._previous_upload_dir
+
+    @staticmethod
+    def _png_bytes(color=(230, 120, 70)):
+        buffer = io.BytesIO()
+        Image.new("RGB", (40, 40), color).save(buffer, format="PNG")
+        return buffer.getvalue()
 
     def tearDown(self):
         pass
@@ -188,6 +195,50 @@ class ProjectsApiTests(unittest.TestCase):
             "kind": "typography", "payload": {**typography, "roles": [{"role": "heading", "family": "evil", "size": 42}]},
         })
         self.assertEqual(invalid.status_code, 400)
+
+    @patch("backend.projects_api.continue_project_work", return_value="Понял, обновлю контраст.")
+    def test_project_chat_persists_followups_and_updated_photo(self, continue_mock):
+        created = self.client.post("/api/projects", json={"name": "Итерации", "mode": "quick"})
+        project_id = created.get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+        self.client.post(
+            f"/api/projects/{project_id}/assets",
+            data={"kind": "object", "files": (io.BytesIO(self._png_bytes()), "original.png", "image/png")},
+            content_type="multipart/form-data",
+        )
+        analysis = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "analysis", "payload": {"summary": "Светлый постер"},
+        })
+        analysis.close()
+        first = self.client.post(
+            f"/api/projects/{project_id}/continue",
+            data={
+                "message": "Поменял фон, проверь контраст",
+                "language": "ru",
+                "image": (io.BytesIO(self._png_bytes((30, 30, 30))), "updated.png", "image/png"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(continue_mock.call_args.kwargs["images"]), 2)
+        self.assertIn("Понял", first.get_json()["data"]["messages"][-1]["content"])
+        image_id = first.get_json()["data"]["image_asset_id"]
+        preview = self.client.get(f"/api/projects/{project_id}/assets/{image_id}?inline=1")
+        self.assertEqual(preview.status_code, 200)
+        preview.close()
+
+        second = self.client.post(f"/api/projects/{project_id}/continue", data={
+            "message": "Сделай акцент мягче", "language": "ru",
+        }, content_type="multipart/form-data")
+        self.assertEqual(second.status_code, 200)
+        history = continue_mock.call_args.kwargs["history"]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(len(continue_mock.call_args.kwargs["images"]), 1)
+        workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
+        conversation = next(item for item in workspace["artifacts"] if item["kind"] == "conversation")
+        self.assertEqual(len(conversation["payload"]["messages"]), 4)
 
     def test_uploads_asset_and_persists_artifact_in_workspace(self):
         created = self.client.post("/api/projects", json={"name": "Тест", "mode": "quick"})

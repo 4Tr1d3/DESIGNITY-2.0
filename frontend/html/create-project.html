@@ -101,6 +101,15 @@
           <p class="moodboard-status" id="moodboard-status" role="status" aria-live="polite"></p>
         </section>
         <button id="moodboard-open" class="projects-new-button" type="button" hidden>Открыть Moodboard</button>
+        <section class="project-chat" id="project-chat">
+          <div class="project-chat-heading"><h3>Продолжить работу с ИИ</h3><p class="workspace-muted">Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.</p></div>
+          <div class="project-chat-messages" id="project-chat-messages" aria-live="polite"></div>
+          <form id="project-chat-form" class="project-chat-form">
+            <textarea id="project-chat-message" rows="3" maxlength="2000" required placeholder="Например: я поменял цвет фона, предложи новый акцент и проверь контраст"></textarea>
+            <div class="project-chat-controls"><label class="project-chat-attach">Добавить обновлённое фото<input id="project-chat-image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label><span id="project-chat-file-name" class="workspace-muted"></span><button id="project-chat-send" type="submit">Продолжить</button></div>
+            <p id="project-chat-status" class="project-chat-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
         <button id="projects-back-button" class="projects-new-button" type="button">К списку проектов</button>
       </div>
       <div class="projects-toolbar">

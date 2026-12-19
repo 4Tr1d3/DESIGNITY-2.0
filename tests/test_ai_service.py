@@ -13,6 +13,7 @@ from backend.ai_service import (
     analyze_references,
     generate_design_brief,
     generate_text_only_analysis,
+    continue_project_work,
 )
 from backend.ollama_client import OllamaClientError
 
@@ -370,6 +371,27 @@ class BriefTests(unittest.TestCase):
         self.assertIn("Georgia, serif", prompt)
         self.assertIn("Сохранить много воздуха", prompt)
         self.assertTrue(result["project_context_applied"]["typography_applied"])
+
+    def test_project_continuation_uses_history_and_attached_updated_image(self):
+        project = {"name": "Тест", "mode": "quick", "description": "Постер"}
+        response = {"reply": "Сохранил композицию и добавил новый акцент."}
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            reply = continue_project_work(
+                project=project,
+                analysis={"summary": "Светлый постер"},
+                brief={"concept": "Минималистичная композиция"},
+                project_context={"palette": [{"hex": "#AABBCC"}]},
+                history=[{"role": "user", "content": "Сделай минималистично"}],
+                user_message="Поменял фон на тёмный, проверь контраст",
+                images=[b"original", b"updated"],
+            )
+        self.assertIn("новый акцент", reply)
+        prompt = mock_chat.call_args.args[0]
+        self.assertIn("Светлый постер", prompt)
+        self.assertIn("Сделай минималистично", prompt)
+        self.assertIn("Поменял фон на тёмный", prompt)
+        self.assertIn("new_image_attached", prompt)
+        self.assertEqual(mock_chat.call_args.kwargs["images"], [b"original", b"updated"])
 
 
 if __name__ == "__main__":

@@ -54,6 +54,23 @@
   </aside>
 
   <main class="main-content" id="create">
+    <section class="projects-section" id="projects" hidden aria-live="polite">
+      <div class="section-heading"><span>ОБЩЕЕ ПРОСТРАНСТВО</span><div class="heading-line"></div></div>
+      <div class="projects-heading">
+        <div><h1>Твои <span>проекты</span></h1><p>Один список для быстрых идей и профессиональной работы.</p></div>
+        <button class="projects-new-button" id="new-project-button" type="button">Новый проект</button>
+      </div>
+      <div class="projects-toolbar">
+        <div class="project-mode-tabs" role="group" aria-label="Фильтр по режиму">
+          <button type="button" class="project-mode-tab active" data-mode="all" aria-pressed="true">Все</button>
+          <button type="button" class="project-mode-tab" data-mode="quick" aria-pressed="false">Quick</button>
+          <button type="button" class="project-mode-tab" data-mode="pro" aria-pressed="false">Pro</button>
+        </div><span id="projects-count" class="projects-count"></span>
+      </div>
+      <div id="projects-list" class="projects-grid"></div>
+      <div id="projects-empty" class="projects-empty" hidden><h2>Пока нет проектов</h2><p>Создай проект в Quick или Pro — он появится здесь.</p><button type="button" class="projects-new-button" id="empty-new-project-button">Создать первый проект</button></div>
+    </section>
+
     <div class="reference-art" aria-hidden="true">
       <!-- Изображения уже содержат собственную форму и обводку. Не добавлять им рамки или border-radius. -->
       <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
@@ -148,6 +165,23 @@
       <section class="results" id="results" hidden aria-live="polite"></section>
 
     </section>
+
+    <dialog class="project-dialog" id="project-dialog" aria-labelledby="project-dialog-title">
+      <form id="project-form">
+        <div class="project-dialog-top"><div><span class="project-dialog-kicker">НОВАЯ РАБОТА</span><h2 id="project-dialog-title">Создать проект</h2></div><button type="button" class="dialog-close" id="close-project-dialog" aria-label="Закрыть">×</button></div>
+        <label class="project-form-label" for="new-project-name">Название</label>
+        <input id="new-project-name" name="name" maxlength="120" required placeholder="Например, гостиная для Анны">
+        <label class="project-form-label" for="new-project-description">Кратко о задаче</label>
+        <textarea id="new-project-description" name="description" maxlength="4000" rows="3" placeholder="Что нужно придумать или улучшить?"></textarea>
+        <span class="project-form-label">Выбери режим</span>
+        <div class="project-mode-choices">
+          <label class="project-mode-choice"><input type="radio" name="mode" value="quick" checked><span><strong>Quick</strong><small>Фото объекта, референсы и рекомендации</small></span></label>
+          <label class="project-mode-choice"><input type="radio" name="mode" value="pro"><span><strong>Pro</strong><small>Рабочее пространство и инструменты дизайнера</small></span></label>
+        </div>
+        <p id="project-form-error" class="project-form-error" role="alert"></p>
+        <div class="project-dialog-actions"><button type="button" class="project-cancel-button" id="cancel-project-dialog">Отмена</button><button type="submit" class="projects-new-button">Создать проект</button></div>
+      </form>
+    </dialog>
 
     
 

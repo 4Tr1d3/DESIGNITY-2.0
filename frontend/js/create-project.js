@@ -734,23 +734,142 @@ const historyEmpty = document.querySelector("#history-empty");
 const historyClearButton = document.querySelector("#history-clear-button");
 const navHistoryLink = document.querySelector('a[href="#history"]');
 const navCreateLink = document.querySelector('a[href="#create"]');
+const navProjectsLink = document.querySelector('a[href="#projects"]');
+const projectsSection = document.querySelector("#projects");
+const projectsList = document.querySelector("#projects-list");
+const projectsEmpty = document.querySelector("#projects-empty");
+const projectsCount = document.querySelector("#projects-count");
+const projectDialog = document.querySelector("#project-dialog");
+const projectForm = document.querySelector("#project-form");
+const projectFormError = document.querySelector("#project-form-error");
 
 let historyEntries = [];
+let savedProjects = [];
+let selectedProjectMode = "all";
+
+function setActiveNavigation(activeLink) {
+  [navCreateLink, navHistoryLink, navProjectsLink].forEach((link) => {
+    link.classList.toggle("active", link === activeLink);
+  });
+}
 
 function showCreateView() {
   historySection.hidden = true;
+  projectsSection.hidden = true;
   document.querySelector("#create-panel").hidden = false;
-  navCreateLink.classList.add("active");
-  navHistoryLink.classList.remove("active");
+  setActiveNavigation(navCreateLink);
+}
+
+function showProjectsView() {
+  historySection.hidden = true;
+  document.querySelector("#create-panel").hidden = true;
+  projectsSection.hidden = false;
+  setActiveNavigation(navProjectsLink);
+  loadProjects();
 }
 
 function showHistoryView() {
   document.querySelector("#create-panel").hidden = true;
+  projectsSection.hidden = true;
   historySection.hidden = false;
-  navHistoryLink.classList.add("active");
-  navCreateLink.classList.remove("active");
+  setActiveNavigation(navHistoryLink);
   loadHistory();
 }
+
+function renderProjects() {
+  const visible = savedProjects.filter((project) =>
+    selectedProjectMode === "all" || project.mode === selectedProjectMode
+  );
+  projectsList.replaceChildren();
+  projectsCount.textContent = `${visible.length} ${visible.length === 1 ? "проект" : "проектов"}`;
+  projectsEmpty.hidden = visible.length > 0;
+
+  visible.forEach((project) => {
+    const card = createElement("article", "project-card");
+    const top = createElement("div", "project-card-top");
+    const badge = createElement("span", `project-badge is-${project.mode}`, project.mode === "quick" ? "QUICK MODE" : "PRO MODE");
+    const date = new Date(project.updated_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
+    top.append(badge, createElement("time", "project-date", date));
+    card.append(top, createElement("h2", "", project.name));
+    card.append(createElement("p", "project-description-preview", project.description || "Описание пока не добавлено."));
+    const footer = createElement("div", "project-card-footer");
+    footer.append(createElement("span", "", project.mode === "quick" ? "Пространство идей" : "Рабочее пространство"));
+    card.append(footer);
+    projectsList.append(card);
+  });
+}
+
+async function loadProjects() {
+  projectsList.replaceChildren(createElement("p", "projects-loading", "Загружаем проекты…"));
+  try {
+    const response = await fetch("/api/projects");
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось загрузить проекты.");
+    savedProjects = payload.data || [];
+    renderProjects();
+  } catch (error) {
+    projectsList.replaceChildren(createElement("p", "projects-load-error", error.message || "Не удалось загрузить проекты."));
+  }
+}
+
+function openProjectDialog() {
+  projectForm.reset();
+  projectFormError.textContent = "";
+  projectDialog.showModal();
+  document.querySelector("#new-project-name").focus();
+}
+
+async function createProject(event) {
+  event.preventDefault();
+  const formData = new FormData(projectForm);
+  const submit = projectForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  projectFormError.textContent = "";
+  try {
+    const response = await fetch("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: formData.get("name"),
+        description: formData.get("description"),
+        mode: formData.get("mode"),
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось создать проект.");
+    projectDialog.close();
+    selectedProjectMode = "all";
+    document.querySelectorAll(".project-mode-tab").forEach((tab) => {
+      const active = tab.dataset.mode === "all";
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-pressed", String(active));
+    });
+    await loadProjects();
+    setFeedback("Проект создан.", false);
+  } catch (error) {
+    projectFormError.textContent = error.message || "Не удалось создать проект.";
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+navProjectsLink.addEventListener("click", (event) => { event.preventDefault(); showProjectsView(); });
+document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
+document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
+document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());
+document.querySelector("#cancel-project-dialog").addEventListener("click", () => projectDialog.close());
+projectForm.addEventListener("submit", createProject);
+document.querySelectorAll(".project-mode-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    selectedProjectMode = tab.dataset.mode;
+    document.querySelectorAll(".project-mode-tab").forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    renderProjects();
+  });
+});
 
 async function loadHistory() {
   try {
@@ -1014,11 +1133,13 @@ async function clearHistory() {
 // Навигация по сайдбару
 navHistoryLink.addEventListener("click", (event) => {
   event.preventDefault();
+  if (projectsSection) projectsSection.hidden = true;
   showHistoryView();
 });
 
 navCreateLink.addEventListener("click", (event) => {
   event.preventDefault();
+  if (projectsSection) projectsSection.hidden = true;
   showCreateView();
 });
 

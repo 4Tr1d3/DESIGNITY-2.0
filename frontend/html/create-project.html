@@ -95,6 +95,46 @@
       <div id="projects-empty" class="projects-empty" hidden><h2>Пока нет проектов</h2><p>Создай проект в Quick или Pro — он появится здесь.</p><button type="button" class="projects-new-button" id="empty-new-project-button">Создать первый проект</button></div>
     </section>
 
+    <section class="settings-section" id="settings" hidden>
+      <div class="section-heading"><span>ПЕРСОНАЛЬНОЕ ПРОСТРАНСТВО</span><div class="heading-line"></div></div>
+      <div class="settings-heading"><div><h1>Настройки <span>Designity</span></h1><p>Настрой приложение под свою работу.</p></div></div>
+      <div class="settings-grid">
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">◐</span>
+          <div><h2>Внешний вид</h2><p>Выбери тему приложения.</p></div>
+          <label class="settings-control-label" for="setting-theme">Тема</label>
+          <select id="setting-theme" class="settings-select">
+            <option value="dark">Тёмная</option>
+            <option value="light">Светлая</option>
+          </select>
+        </section>
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">文</span>
+          <div><h2>Язык</h2><p>Язык интерфейса и ответов ИИ.</p></div>
+          <label class="settings-control-label" for="setting-language">Язык</label>
+          <select id="setting-language" class="settings-select">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </section>
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">✳</span>
+          <div><h2>Режим по умолчанию</h2><p>Открывать выбранный режим при создании нового проекта.</p></div>
+          <label class="settings-control-label" for="setting-default-mode">Предпочтительный режим</label>
+          <select id="setting-default-mode" class="settings-select">
+            <option value="quick">Quick</option>
+            <option value="pro">Pro</option>
+          </select>
+        </section>
+        <section class="settings-card settings-card-toggle">
+          <span class="settings-card-icon" aria-hidden="true">↺</span>
+          <div><h2>История генераций</h2><p>Добавлять созданные брифы в общий список истории.</p></div>
+          <label class="settings-switch-label" for="setting-save-history"><span>Сохранять брифы в истории</span><input id="setting-save-history" type="checkbox" checked><span class="settings-switch" aria-hidden="true"></span></label>
+        </section>
+      </div>
+      <p class="settings-save-note" id="settings-save-note" aria-live="polite">Настройки сохраняются автоматически в этом браузере.</p>
+    </section>
+
     <section class="create-panel" id="create-panel">
       <div class="section-heading">
         <span>СОЗДАТЬ ПРОЕКТ</span>

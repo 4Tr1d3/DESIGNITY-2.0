@@ -6,6 +6,7 @@ import json
 def build_reference_analysis_prompt(
     filenames: list[str],
     user_description: str = "",
+    language: str = "ru",
 ) -> str:
     # JSON-кодирование защищает промпт от кавычек, скобок и переносов строк в описании.
     safe_description = json.dumps(user_description.strip(), ensure_ascii=False)
@@ -65,7 +66,8 @@ def build_reference_analysis_prompt(
 - Пиши конкретно, избегай повторов и общих фраз.
 - Верни ровно {len(filenames)} элементов в images_analysis, в исходном порядке.
 
-Верни ТОЛЬКО один валидный JSON-объект на русском языке. Без Markdown и пояснений.
+Верни только один валидный JSON-объект. Без Markdown и пояснений.
+Язык текстовых значений JSON: {"English" if language == "en" else "русский язык"}.
 Структура:
 {{
   "summary": "Обобщение визуального направления в 2–3 предложениях",
@@ -107,6 +109,7 @@ def build_reference_analysis_prompt(
 def build_analysis_merge_prompt(
     batch_results: list[dict],
     user_description: str = "",
+    language: str = "ru",
 ) -> str:
     """Строит компактный текстовый prompt для объединения результатов групп."""
     source = {
@@ -119,6 +122,7 @@ def build_analysis_merge_prompt(
 Ты — арт-директор. Объедини промежуточные анализы групп референсов в единый анализ проекта.
 Изображения уже проанализированы; не выдумывай новые детали и не повторяй индивидуальные описания.
 Используй только данные ниже и верни краткий валидный JSON без Markdown и рассуждений.
+Пиши все текстовые значения JSON на {"English" if language == "en" else "русском языке"}.
 
 ДАННЫЕ ГРУПП:
 {source_json}
@@ -157,6 +161,7 @@ def build_brief_prompt(
     analysis: dict,
     selected_features: list[str],
     user_description: str = "",
+    language: str = "ru",
 ) -> str:
     # Брифу не нужны полные сырые ответы модели по каждому референсу.
     # Ограничиваем длину, чтобы 9 изображений не раздували prompt до предела контекста.
@@ -228,6 +233,7 @@ def build_brief_prompt(
     return f"""
 Ты — арт-директор. Составь прикладной дизайн-бриф по данным ниже.
 Не показывай рассуждения и не добавляй текст вне JSON.
+Пиши все текстовые значения JSON на {"English" if language == "en" else "русском языке"}.
 
 ДАННЫЕ АНАЛИЗА:
 {source_json}

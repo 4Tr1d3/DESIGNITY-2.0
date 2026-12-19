@@ -1183,6 +1183,73 @@ textarea:focus-visible {
 .workspace-view-button { margin-top: 10px; padding: 9px 13px; border: 1px solid #8e5039; border-radius: 9px; background: #261b17; color: #ffd1c2; font: 700 12px var(--font); cursor: pointer; }
 .workspace-view-button:hover { border-color: var(--orange); color: var(--orange); }
 .analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
+.settings-section { position: relative; z-index: 2; min-height: calc(100vh - 150px); }
+.settings-section[hidden] { display: none; }
+.settings-heading { display: flex; justify-content: space-between; align-items: flex-end; margin: 32px 0; }
+.settings-heading h1 { margin: 0; font-size: clamp(34px,5vw,58px); letter-spacing: -2px; }
+.settings-heading h1 span { color: var(--orange); }
+.settings-heading p { max-width: 580px; color: var(--muted); line-height: 1.6; }
+.settings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.settings-card { display: grid; grid-template-columns: 44px 1fr; gap: 12px 15px; align-items: start; padding: 24px; border: 1px solid var(--line); border-radius: 17px; background: rgba(25,23,21,.96); }
+.settings-card-icon { display: grid; grid-row: span 2; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255,105,56,.3); border-radius: 12px; color: var(--orange); font-size: 21px; }
+.settings-card h2 { margin: 2px 0 5px; font-size: 18px; }
+.settings-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.settings-control-label { grid-column: 2; margin-top: 5px; color: var(--muted); font-size: 12px; }
+.settings-select { grid-column: 2; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #131211; color: var(--foreground); font: 14px var(--font); }
+.settings-select:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.settings-card-toggle { align-items: center; }
+.settings-switch-label { grid-column: 2; display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 5px; color: var(--foreground); font-size: 13px; cursor: pointer; }
+.settings-switch-label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.settings-switch { position: relative; width: 44px; height: 25px; border-radius: 20px; background: #45413d; transition: background .2s ease; }
+.settings-switch::after { position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #eee8e2; content: ""; transition: transform .2s ease; }
+.settings-switch-label input:checked + .settings-switch { background: var(--orange); }
+.settings-switch-label input:checked + .settings-switch::after { transform: translateX(19px); }
+.settings-switch-label input:focus-visible + .settings-switch { outline: 2px solid var(--foreground); outline-offset: 3px; }
+.settings-save-note { margin-top: 20px; color: var(--muted); font-size: 12px; }
+
+html[data-theme="light"] {
+  --background: #f3f0ed;
+  --sidebar: #e6e1dc;
+  --foreground: #221e1b;
+  --muted: #716963;
+  --line: #d3cbc3;
+}
+html[data-theme="light"] body { background: var(--background); color: var(--foreground); }
+html[data-theme="light"] .main-content { background: #f3f0ed; }
+html[data-theme="light"] .ambient-art { opacity: .14; }
+html[data-theme="light"] .sidebar { background: var(--sidebar); }
+html[data-theme="light"] .nav-link.active { background: linear-gradient(90deg,rgba(213,82,39,.13),transparent); }
+html[data-theme="light"] .create-panel > .description,
+html[data-theme="light"] .upload-help { background: rgba(255,255,255,.92); color: #403832; text-shadow: none; }
+html[data-theme="light"] .creation-mode-card,
+html[data-theme="light"] .result-card,
+html[data-theme="light"] .settings-card,
+html[data-theme="light"] .workspace-columns section,
+html[data-theme="light"] .projects-summary,
+html[data-theme="light"] .project-card,
+html[data-theme="light"] .history-card { background: #fffdfa; color: var(--foreground); }
+html[data-theme="light"] .creation-mode-card.is-selected,
+html[data-theme="light"] .project-mode-tab.active { background: #f4e4dc; }
+html[data-theme="light"] .quick-context-fields,
+html[data-theme="light"] .project-description,
+html[data-theme="light"] .settings-select,
+html[data-theme="light"] .brief-editor,
+html[data-theme="light"] .project-dialog input:not([type="radio"]),
+html[data-theme="light"] .project-dialog textarea { background: #fff; color: #211d1a; }
+html[data-theme="light"] .object-recommendation,
+html[data-theme="light"] .quick-direction,
+html[data-theme="light"] .brief-visual-panel,
+html[data-theme="light"] .characteristic-option,
+html[data-theme="light"] .workspace-item { background: #f7f3ef; color: #28221e; }
+html[data-theme="light"] .quick-change { background: #f1ece7; }
+html[data-theme="light"] .brief-hero { background: radial-gradient(ellipse at 92% 10%,rgba(255,103,54,.16),transparent 42%),linear-gradient(135deg,#fffdfa,#eee7e0 75%); }
+html[data-theme="light"] .quick-ai-pick { background: linear-gradient(115deg,#f9e3da,#fffdfa 70%); }
+html[data-theme="light"] .analysis-source-note { background: #fff6ed; color: #4a3529; }
+html[data-theme="light"] .project-dialog { background: #fffdfa; color: var(--foreground); }
+html[data-theme="light"] .project-mode-choice { background: #f7f3ef; }
+html[data-theme="light"] .brief-hero h4,
+html[data-theme="light"] .brief-visual-panel h4,
+html[data-theme="light"] .settings-card h2 { color: #28221e; }
 .project-open-button { margin-top: 16px; padding: 0; border: 0; background: none; color: var(--orange); font: 700 12px var(--font); cursor: pointer; }
 .projects-summary > .projects-new-button { margin-top: 12px; }
 .projects-load-error { color: #ff927d; }
@@ -1209,6 +1276,8 @@ textarea:focus-visible {
 .project-cancel-button { min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: 26px; background: transparent; color: var(--foreground); font: 700 13px var(--font); cursor: pointer; }
 
 @media (max-width: 600px) {
+  .settings-grid { grid-template-columns: 1fr; }
+  .settings-card { padding: 19px; }
   .brief-visual-grid { grid-template-columns: 1fr; }
   .pro-reference-links { width: 100%; }
   .projects-heading { align-items: flex-start; flex-direction: column; }

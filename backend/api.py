@@ -35,6 +35,9 @@ def analyze():
     uploaded = request.files.getlist("images")
     object_uploaded = request.files.getlist("object_images")
     mode = (request.form.get("mode") or "pro").strip().lower()
+    language = (request.form.get("language") or "ru").strip().lower()
+    if language not in {"ru", "en"}:
+        language = "ru"
     description = (request.form.get("description") or "").strip()
 
     if mode not in {"quick", "pro"}:
@@ -67,10 +70,10 @@ def analyze():
                 context_parts.append(f"Важно сохранить: {context_keep}")
             analysis_description = "\n".join(context_parts)
         if mode == "pro" and not images:
-            result = generate_text_only_analysis(analysis_description, reference_urls)
+            result = generate_text_only_analysis(analysis_description, reference_urls, language)
         else:
             result = analyze_references(
-                images, analysis_description, object_images=object_images, mode=mode
+                images, analysis_description, object_images=object_images, mode=mode, language=language
             )
         result["mode"] = mode
         return jsonify({"success": True, "data": result}), 200
@@ -93,6 +96,7 @@ def create_brief():
             analysis=payload.get("analysis"),
             selected_features=payload.get("selected_features"),
             user_description=payload.get("description", ""),
+            language=payload.get("language", "ru"),
         )
         return jsonify({"success": True, "data": result}), 200
     except ReferenceAnalysisError as exc:

@@ -54,11 +54,12 @@ class ProjectsApiTests(unittest.TestCase):
         response = self.client.post("/api/analyze", data={
             "mode": "pro", "description": "Создать айдентику кофейни",
             "reference_urls": ["https://pinterest.com/example"],
+            "language": "en",
         }, content_type="multipart/form-data")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["data"]["analysis_type"], "text_only")
-        generate_mock.assert_called_once_with("Создать айдентику кофейни", ["https://pinterest.com/example"])
+        generate_mock.assert_called_once_with("Создать айдентику кофейни", ["https://pinterest.com/example"], "en")
 
     @patch("backend.api.analyze_references", return_value={"summary": "Готово"})
     def test_quick_analysis_passes_generic_context_and_separate_images(self, analyze_mock):

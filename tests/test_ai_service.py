@@ -145,12 +145,14 @@ class AnalysisTests(unittest.TestCase):
             result = analyze_references(
                 [("one.png", make_png()), ("two.png", make_png((20, 40, 60)))],
                 "Тестовый проект",
+                language="en",
             )
         self.assertEqual(len(result["images_analysis"]), 2)
         self.assertEqual(result["images_analysis"][0]["image_name"], "one.png")
         self.assertEqual(result["images_analysis"][0]["visual_score"], 5)
         self.assertEqual(result["images_analysis"][1]["visual_score"], 2)
         self.assertIn("визуальную выразительность и полезность", chat_mock.call_args.args[0])
+        self.assertIn("English", chat_mock.call_args.args[0])
         self.assertTrue(result["color_palette"])
 
     def test_quick_mode_uses_object_images_and_returns_recommendations(self):
@@ -280,6 +282,13 @@ class BriefTests(unittest.TestCase):
     def test_text_only_analysis_requires_description_or_url(self):
         with self.assertRaisesRegex(ReferenceAnalysisError, "описание проекта"):
             generate_text_only_analysis("")
+
+    def test_text_only_analysis_uses_selected_output_language(self):
+        response = {"summary": "A calm visual identity", "source_note": "Preliminary text analysis; links were not opened."}
+        with patch("backend.ai_service.chat", return_value=json.dumps(response)) as mock_chat:
+            result = generate_text_only_analysis("Cafe identity", language="en")
+        self.assertEqual(result["summary"], "A calm visual identity")
+        self.assertIn("English", mock_chat.call_args.args[0])
 
     def test_brief_requires_selected_features(self):
         with self.assertRaises(ReferenceAnalysisError):

@@ -132,8 +132,11 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
         ) from exc
 
 
-def _validate_analysis_shape(result: dict, images: list[tuple[str, bytes]], palettes: list[list[str]]) -> dict:
-    result.setdefault("summary", "Общее описание не получено.")
+def _validate_analysis_shape(
+    result: dict, images: list[tuple[str, bytes]], palettes: list[list[str]], language: str = "ru"
+) -> dict:
+    unknown = "Could not reliably identify." if language == "en" else "Не удалось надёжно определить."
+    result.setdefault("summary", "No overall description was returned." if language == "en" else "Общее описание не получено.")
     image_results = result.get("images_analysis")
     if not isinstance(image_results, list):
         image_results = []
@@ -142,16 +145,16 @@ def _validate_analysis_shape(result: dict, images: list[tuple[str, bytes]], pale
     for index, (filename, _) in enumerate(images):
         item = image_results[index] if index < len(image_results) and isinstance(image_results[index], dict) else {}
         item["image_name"] = filename
-        item.setdefault("description", "Описание не получено.")
-        item.setdefault("visual_style", "Не удалось надёжно определить.")
+        item.setdefault("description", "No description was returned." if language == "en" else "Описание не получено.")
+        item.setdefault("visual_style", unknown)
         item["colors"] = palettes[index]
-        item.setdefault("composition", "Не удалось надёжно определить.")
-        item.setdefault("typography", "Не удалось надёжно определить.")
-        item.setdefault("mood", "Не удалось надёжно определить.")
+        item.setdefault("composition", unknown)
+        item.setdefault("typography", unknown)
+        item.setdefault("mood", unknown)
         item.setdefault("graphic_features", [])
         score = item.get("visual_score")
         item["visual_score"] = max(1, min(5, score)) if isinstance(score, int) and not isinstance(score, bool) else 3
-        item.setdefault("visual_score_reason", "Оценка основана на ясности композиции и выразительности визуального решения.")
+        item.setdefault("visual_score_reason", "Score reflects composition clarity and visual impact." if language == "en" else "Оценка основана на ясности композиции и выразительности визуального решения.")
         normalized_images.append(item)
 
     result["images_analysis"] = normalized_images
@@ -181,16 +184,17 @@ def _validate_analysis_shape(result: dict, images: list[tuple[str, bytes]], pale
 
             seen_rgb.append(rgb)
             palette_items.append({
-                "color": f"Цвет {len(palette_items) + 1}",
+                "color": f"Color {len(palette_items) + 1}" if language == "en" else f"Цвет {len(palette_items) + 1}",
                 "hex": hex_color,
-                "usage": f"Извлечён из референса {image_index}; роль определяется в дизайн-брифе.",
+                "usage": (f"Extracted from reference {image_index}; usage is set in the design brief."
+                          if language == "en" else f"Извлечён из референса {image_index}; роль определяется в дизайн-брифе."),
             })
             if len(palette_items) >= 6:
                 break
         if len(palette_items) >= 6:
             break
     result["color_palette"] = palette_items
-    result.setdefault("typography", {"recommended_style": "Требует уточнения", "characteristics": [], "recommendations": ""})
+    result.setdefault("typography", {"recommended_style": "Needs clarification" if language == "en" else "Требует уточнения", "characteristics": [], "recommendations": ""})
     result.setdefault("composition", {"principles": [], "recommendations": ""})
     return result
 
@@ -274,6 +278,7 @@ def analyze_references(
     *,
     object_images: list[tuple[str, bytes]] | None = None,
     mode: str = "pro",
+    language: str = "ru",
 ) -> dict:
     """Анализирует 2–10 референсов локальной моделью Qwen3-VL."""
     object_images = object_images or []
@@ -330,13 +335,14 @@ def analyze_references(
         prompt = build_reference_analysis_prompt(
             [filename for filename, _, _, _ in batch],
             user_description,
+            language,
         )
 
         try:
             response_text = chat(prompt, batch_prepared, think=False, num_predict=5500)
             batch_result = _extract_json(response_text)
             batch_results.append(
-                _validate_analysis_shape(batch_result, batch_images, batch_palettes)
+                _validate_analysis_shape(batch_result, batch_images, batch_palettes, language)
             )
         except (OllamaClientError, ReferenceAnalysisError) as exc:
             logger.exception("Ошибка анализа группы референсов %s.", batch_number)
@@ -360,6 +366,7 @@ def analyze_references(
         merge_prompt = build_analysis_merge_prompt(
             [_compact_batch_result(batch_result) for batch_result in batch_results],
             user_description,
+            language,
         )
         try:
             merge_response = chat(
@@ -377,7 +384,7 @@ def analyze_references(
 
         result["images_analysis"] = combined_images
 
-    result = _validate_analysis_shape(result, valid_images, palettes)
+    result = _validate_analysis_shape(result, valid_images, palettes, language)
     if mode == "quick":
         prepared_objects = []
         object_palettes = []
@@ -440,7 +447,8 @@ def analyze_references(
             "[string], directions: [{title: string, concept: string, changes: [{area: string, action: string, "
             "reason: string, reference_indices: [number]}]}], recommendations: [{category: string, recommendation: "
             "string, reason: string}], color_suggestions: [{name: string, hex: string, usage: string}], "
-            "constraints: [string]}. Контекст проекта и краткие результаты референсов: "
+            "constraints: [string]}. "
+            + f"Все текстовые поля JSON верни на {'English' if language == 'en' else 'русском языке'}. Контекст проекта и краткие результаты референсов: "
             + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
         )
         try:
@@ -460,9 +468,9 @@ def analyze_references(
                 {"image_name": name, "colors": colors}
                 for (name, _), colors in zip(prepared_objects, object_palettes)
             ],
-            "summary": str(quick_payload.get("object_summary") or "Описание объекта не получено."),
+            "summary": str(quick_payload.get("object_summary") or ("No description was returned." if language == "en" else "Описание объекта не получено.")),
             "recommended_direction": quick_payload.get("recommended_direction") if isinstance(quick_payload.get("recommended_direction"), int) else 1,
-            "recommended_reason": str(quick_payload.get("recommended_reason") or "Этот вариант лучше всего соответствует указанной задаче и пожеланиям."),
+            "recommended_reason": str(quick_payload.get("recommended_reason") or ("This direction best matches the stated task and preferences." if language == "en" else "Этот вариант лучше всего соответствует указанной задаче и пожеланиям.")),
             "observations": quick_payload.get("observations") if isinstance(quick_payload.get("observations"), list) else [],
             "directions": quick_payload.get("directions") if isinstance(quick_payload.get("directions"), list) else [],
             "recommendations": quick_payload.get("recommendations") if isinstance(quick_payload.get("recommendations"), list) else [],
@@ -480,6 +488,7 @@ def generate_design_brief(
     analysis: dict,
     selected_features: list[str],
     user_description: str = "",
+    language: str = "ru",
 ) -> dict:
     """Создаёт дизайн-бриф с учётом выбранных пользователем характеристик."""
     if not isinstance(analysis, dict):
@@ -491,7 +500,7 @@ def generate_design_brief(
     if not clean_features:
         raise ReferenceAnalysisError("Выберите хотя бы одну характеристику для дизайн-брифа.")
 
-    prompt = build_brief_prompt(analysis, clean_features, user_description)
+    prompt = build_brief_prompt(analysis, clean_features, user_description, language)
     try:
         response_text = chat(prompt, images=None, think=False, num_predict=2400)
     except OllamaClientError as exc:
@@ -504,7 +513,8 @@ def generate_design_brief(
         "typography", "composition", "mood", "key_elements", "final_recommendations",
     )
     for field in required_fields:
-        result.setdefault(field, "Не указано." if field not in ("color_palette", "key_elements", "final_recommendations") else [])
+        result.setdefault(field, ("Not specified." if language == "en" else "Не указано.")
+                          if field not in ("color_palette", "key_elements", "final_recommendations") else [])
     if not isinstance(result["color_palette"], list):
         result["color_palette"] = analysis.get("color_palette", [])
     if not isinstance(result["key_elements"], list):
@@ -516,7 +526,11 @@ def generate_design_brief(
     return result
 
 
-def generate_text_only_analysis(user_description: str, reference_urls: list[str] | None = None) -> dict:
+def generate_text_only_analysis(
+    user_description: str,
+    reference_urls: list[str] | None = None,
+    language: str = "ru",
+) -> dict:
     """Creates a provisional Pro direction from text when the user has no image files."""
     description = str(user_description or "").strip()[:4000]
     urls = [str(url).strip()[:2048] for url in (reference_urls or []) if str(url).strip()][:20]
@@ -524,17 +538,23 @@ def generate_text_only_analysis(user_description: str, reference_urls: list[str]
         raise ReferenceAnalysisError("Для текстового анализа добавьте описание проекта или ссылку на референс.")
 
     context = {"project_description": description, "reference_urls_not_opened_by_model": urls}
+    response_language = "English" if language == "en" else "русском языке"
+    source_note_instruction = (
+        "source_note must say that this is a preliminary text analysis and the URLs were not opened."
+        if language == "en" else
+        "source_note должен прямо говорить, что это предварительный текстовый анализ и URL не открывались."
+    )
     prompt = (
         "Ты — арт-директор. Подготовь предварительное профессиональное визуальное направление по текстовому контексту. "
         "У тебя нет загруженных изображений и ты не открывал ссылки. Не описывай содержание страниц и не утверждай, "
         "что анализировал их; считай URL только источниками, которые пользователь может открыть самостоятельно. "
         "Используй описание задачи, отделяй рекомендации от фактов, не выдумывай аудиторию или ограничения. "
         "Предложи конкретные решения по стилю, композиции, типографике и визуальным приёмам. Верни короткий валидный JSON "
-        "на русском без Markdown по схеме: {summary: string, common_features: [string], differences: [string], "
+        f"на {response_language} без Markdown по схеме: {{summary: string, common_features: [string], differences: [string], "
         "style_keywords: [string], design_recommendations: [{category: string, recommendation: string}], "
         "typography: {recommended_style: string, characteristics: [string], recommendations: string}, "
         "composition: {principles: [string], recommendations: string}, source_note: string}. "
-        "source_note должен прямо говорить, что это текстовый предварительный анализ и URL не были открыты. Контекст: "
+        f"{source_note_instruction} Все текстовые значения JSON верни на {response_language}. Контекст: "
         + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     )
     try:
@@ -542,15 +562,16 @@ def generate_text_only_analysis(user_description: str, reference_urls: list[str]
     except (OllamaClientError, ReferenceAnalysisError) as exc:
         raise ReferenceAnalysisError(f"Не удалось сформировать предварительное направление. {exc}") from exc
 
-    result.setdefault("summary", "Предварительное визуальное направление по описанию проекта.")
+    result.setdefault("summary", "Preliminary visual direction based on the project description." if language == "en" else "Предварительное визуальное направление по описанию проекта.")
     for key in ("common_features", "differences", "style_keywords", "design_recommendations"):
         if not isinstance(result.get(key), list):
             result[key] = []
-    result.setdefault("typography", {"recommended_style": "Требует уточнения", "characteristics": [], "recommendations": ""})
+    result.setdefault("typography", {"recommended_style": "Needs clarification" if language == "en" else "Требует уточнения", "characteristics": [], "recommendations": ""})
     result.setdefault("composition", {"principles": [], "recommendations": ""})
     result["images_analysis"] = []
     result["color_palette"] = []
     result["analysis_type"] = "text_only"
     result["source_links"] = urls
-    result["source_note"] = str(result.get("source_note") or "Предварительный анализ основан на описании. Внешние ссылки не открывались.")
+    default_note = "This is a preliminary text analysis. External links were not opened." if language == "en" else "Предварительный анализ основан на описании. Внешние ссылки не открывались."
+    result["source_note"] = str(result.get("source_note") or default_note)
     return result

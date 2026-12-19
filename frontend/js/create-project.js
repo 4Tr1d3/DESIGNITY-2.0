@@ -49,13 +49,13 @@ function updateCreationModeUI() {
   document.querySelector("#reference-label").textContent = isQuick ? "ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ" : "РЕФЕРЕНСЫ ДЛЯ ПРОЕКТА";
   document.querySelector("#reference-help").textContent = isQuick
     ? "Добавь идеи и примеры стиля, который тебе нравится."
-    : "Собери изображения, которые задают визуальное направление проекта.";
+    : "Добавь 2–10 изображений. Если их пока нет, укажи описание проекта или ссылки — получишь предварительный анализ по тексту.";
   analyzeButton.textContent = isQuick ? "Проанализировать объект" : "Запустить анализ референсов";
   document.querySelector("#quick-context-fields").hidden = !isQuick;
   document.querySelector("#pro-reference-links").hidden = isQuick;
   creationModeDescription.textContent = isQuick
     ? "Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить."
-    : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
+    : "Загрузи 2–10 референсов или, если изображений нет, опиши проект и добавь ссылки для текстового предварительного направления. Содержимое сайтов по ссылкам ИИ не открывает.";
   updateAnalyzeButtonState();
 }
 
@@ -68,10 +68,18 @@ function syncInputFiles() {
 function updateAnalyzeButtonState() {
   const enoughReferences = activeCreationMode === "quick"
     ? selectedImages.length >= 1
-    : selectedImages.length >= MIN_IMAGES;
+    : selectedImages.length >= MIN_IMAGES || (
+      selectedImages.length === 0 && (
+        Boolean(descriptionInput.value.trim())
+        || Boolean(document.querySelector("#pro-reference-urls").value.trim())
+      )
+    );
   const hasObject = activeCreationMode !== "quick" || selectedObjectImages.length > 0;
   analyzeButton.disabled = analysisInProgress || !enoughReferences || !hasObject;
 }
+
+descriptionInput.addEventListener("input", updateAnalyzeButtonState);
+document.querySelector("#pro-reference-urls").addEventListener("input", updateAnalyzeButtonState);
 
 function renderObjectFiles() {
   selectedObjectFilesBox.replaceChildren();
@@ -309,6 +317,10 @@ function renderAnalysis(data) {
   );
 
   results.append(heading);
+
+  if (data.source_note) {
+    results.append(createElement("aside", "analysis-source-note", data.source_note));
+  }
 
   if (data.object_analysis) {
     const referenceNames = (data.images_analysis || []).map((image) => image.image_name || "Референс");
@@ -928,12 +940,11 @@ async function runAnalysis() {
     setFeedback("Добавь хотя бы один визуальный референс для сравнения с объектом.");
     return;
   }
-  if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES) {
-    setFeedback(`Для Pro Mode добавь минимум ${MIN_IMAGES} референса.`);
-    return;
-  }
-  if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES) {
-    setFeedback(`Для Pro Mode добавь минимум ${MIN_IMAGES} референса.`);
+  const hasTextFallback = Boolean(descriptionInput.value.trim()
+    || document.querySelector("#pro-reference-urls").value.trim());
+  if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES
+      && !(selectedImages.length === 0 && hasTextFallback)) {
+    setFeedback(`Для анализа по изображениям добавь минимум ${MIN_IMAGES} референса. Без изображений укажи описание проекта или ссылку.`);
     return;
   }
   if (selectedImages.length > MAX_IMAGES) {
@@ -1010,6 +1021,11 @@ async function runAnalysis() {
   selectedObjectImages.forEach((file) => formData.append("object_images", file));
 
   formData.append("description", descriptionInput.value.trim());
+  if (activeCreationMode === "pro" && !selectedImages.length) {
+    document.querySelector("#pro-reference-urls").value
+      .split(/\r?\n/).map((value) => value.trim()).filter(Boolean)
+      .forEach((url) => formData.append("reference_urls", url));
+  }
   if (activeCreationMode === "quick") {
     formData.append("context_type", document.querySelector("#quick-context-type").value.trim());
     formData.append("context_keep", document.querySelector("#quick-context-keep").value.trim());
@@ -1022,7 +1038,9 @@ async function runAnalysis() {
   analyzeButton.textContent = "ИИ анализирует референсы...";
 
   setFeedback(
-    "Анализируем референсы. Это может занять несколько минут.",
+    selectedImages.length
+      ? "Анализируем референсы. Это может занять несколько минут."
+      : "Формируем предварительное направление по тексту проекта.",
     false
   );
 
@@ -1202,6 +1220,25 @@ async function openProjectWorkspace(projectId) {
       }
       const summary = artifact.payload?.summary || artifact.payload?.concept || "Материал сохранён.";
       card.append(createElement("p", "", summary));
+      if (artifact.kind === "analysis" && artifact.payload && typeof artifact.payload === "object") {
+        const viewAnalysis = createElement("button", "workspace-view-button", "Посмотреть результаты анализа");
+        viewAnalysis.type = "button";
+        viewAnalysis.addEventListener("click", () => {
+          activeProjectId = projectId;
+          latestAnalysis = artifact.payload;
+          activeCreationMode = project.mode;
+          creationModeCards.forEach((modeCard) => {
+            const active = modeCard.dataset.mode === activeCreationMode;
+            modeCard.classList.toggle("is-selected", active);
+            modeCard.setAttribute("aria-pressed", String(active));
+          });
+          updateCreationModeUI();
+          showCreateView();
+          renderAnalysis(latestAnalysis);
+          setFeedback("Загружен сохранённый результат анализа проекта.", false);
+        });
+        card.append(viewAnalysis);
+      }
       artifactList.append(card);
     });
     projectsList.hidden = true;

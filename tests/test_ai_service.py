@@ -12,6 +12,7 @@ from backend.ai_service import (
     _prepare_image,
     analyze_references,
     generate_design_brief,
+    generate_text_only_analysis,
 )
 from backend.ollama_client import OllamaClientError
 
@@ -256,6 +257,30 @@ class AnalysisTests(unittest.TestCase):
 
 
 class BriefTests(unittest.TestCase):
+    def test_text_only_analysis_returns_provisional_direction_without_claiming_url_review(self):
+        response = {
+            "summary": "Сдержанная айдентика с тёплым акцентом.",
+            "common_features": ["Чёткая иерархия"],
+            "differences": [],
+            "style_keywords": ["тёплый", "лаконичный"],
+            "design_recommendations": [{"category": "Цвет", "recommendation": "Добавить терракотовый акцент."}],
+            "source_note": "Предварительно по тексту; ссылки не открывались.",
+        }
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            result = generate_text_only_analysis(
+                "Айдентика кофейни", ["https://pinterest.com/example"]
+            )
+
+        self.assertEqual(result["analysis_type"], "text_only")
+        self.assertEqual(result["images_analysis"], [])
+        self.assertEqual(result["source_links"], ["https://pinterest.com/example"])
+        self.assertIn("не открывал ссылки", mock_chat.call_args.args[0])
+        self.assertIsNone(mock_chat.call_args.args[1] if len(mock_chat.call_args.args) > 1 else None)
+
+    def test_text_only_analysis_requires_description_or_url(self):
+        with self.assertRaisesRegex(ReferenceAnalysisError, "описание проекта"):
+            generate_text_only_analysis("")
+
     def test_brief_requires_selected_features(self):
         with self.assertRaises(ReferenceAnalysisError):
             generate_design_brief({"summary": "Тест"}, [])

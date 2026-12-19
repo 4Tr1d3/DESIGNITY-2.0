@@ -514,3 +514,43 @@ def generate_design_brief(
 
     logger.info("Дизайн-бриф сформирован с учётом %s выбранных характеристик.", len(clean_features))
     return result
+
+
+def generate_text_only_analysis(user_description: str, reference_urls: list[str] | None = None) -> dict:
+    """Creates a provisional Pro direction from text when the user has no image files."""
+    description = str(user_description or "").strip()[:4000]
+    urls = [str(url).strip()[:2048] for url in (reference_urls or []) if str(url).strip()][:20]
+    if not description and not urls:
+        raise ReferenceAnalysisError("Для текстового анализа добавьте описание проекта или ссылку на референс.")
+
+    context = {"project_description": description, "reference_urls_not_opened_by_model": urls}
+    prompt = (
+        "Ты — арт-директор. Подготовь предварительное профессиональное визуальное направление по текстовому контексту. "
+        "У тебя нет загруженных изображений и ты не открывал ссылки. Не описывай содержание страниц и не утверждай, "
+        "что анализировал их; считай URL только источниками, которые пользователь может открыть самостоятельно. "
+        "Используй описание задачи, отделяй рекомендации от фактов, не выдумывай аудиторию или ограничения. "
+        "Предложи конкретные решения по стилю, композиции, типографике и визуальным приёмам. Верни короткий валидный JSON "
+        "на русском без Markdown по схеме: {summary: string, common_features: [string], differences: [string], "
+        "style_keywords: [string], design_recommendations: [{category: string, recommendation: string}], "
+        "typography: {recommended_style: string, characteristics: [string], recommendations: string}, "
+        "composition: {principles: [string], recommendations: string}, source_note: string}. "
+        "source_note должен прямо говорить, что это текстовый предварительный анализ и URL не были открыты. Контекст: "
+        + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
+    )
+    try:
+        result = _extract_json(chat(prompt, images=None, think=False, num_predict=1800))
+    except (OllamaClientError, ReferenceAnalysisError) as exc:
+        raise ReferenceAnalysisError(f"Не удалось сформировать предварительное направление. {exc}") from exc
+
+    result.setdefault("summary", "Предварительное визуальное направление по описанию проекта.")
+    for key in ("common_features", "differences", "style_keywords", "design_recommendations"):
+        if not isinstance(result.get(key), list):
+            result[key] = []
+    result.setdefault("typography", {"recommended_style": "Требует уточнения", "characteristics": [], "recommendations": ""})
+    result.setdefault("composition", {"principles": [], "recommendations": ""})
+    result["images_analysis"] = []
+    result["color_palette"] = []
+    result["analysis_type"] = "text_only"
+    result["source_links"] = urls
+    result["source_note"] = str(result.get("source_note") or "Предварительный анализ основан на описании. Внешние ссылки не открывались.")
+    return result

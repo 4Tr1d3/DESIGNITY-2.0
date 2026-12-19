@@ -1180,6 +1180,9 @@ textarea:focus-visible {
 .workspace-artifact { padding: 12px 0; border-top: 1px solid var(--line); }
 .workspace-artifact p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .workspace-source-link { display: block; margin-top: 7px; color: #ffd1c2; font-size: 13px; overflow-wrap: anywhere; }
+.workspace-view-button { margin-top: 10px; padding: 9px 13px; border: 1px solid #8e5039; border-radius: 9px; background: #261b17; color: #ffd1c2; font: 700 12px var(--font); cursor: pointer; }
+.workspace-view-button:hover { border-color: var(--orange); color: var(--orange); }
+.analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
 .project-open-button { margin-top: 16px; padding: 0; border: 0; background: none; color: var(--orange); font: 700 12px var(--font); cursor: pointer; }
 .projects-summary > .projects-new-button { margin-top: 12px; }
 .projects-load-error { color: #ff927d; }

@@ -4,7 +4,12 @@ import logging
 
 from flask import Blueprint, jsonify, request
 
-from .ai_service import ReferenceAnalysisError, analyze_references, generate_design_brief
+from .ai_service import (
+    ReferenceAnalysisError,
+    analyze_references,
+    generate_design_brief,
+    generate_text_only_analysis,
+)
 from .ollama_client import get_model_name, is_ollama_available
 
 logger = logging.getLogger(__name__)
@@ -38,8 +43,11 @@ def analyze():
         return jsonify({"success": False, "error": "Добавьте фотографию объекта для Quick Mode."}), 400
     if mode == "quick" and not uploaded:
         return jsonify({"success": False, "error": "Добавьте хотя бы один визуальный референс."}), 400
-    if mode == "pro" and (not uploaded or len(uploaded) < 2):
-        return jsonify({"success": False, "error": "Добавьте минимум два изображения для анализа."}), 400
+    reference_urls = request.form.getlist("reference_urls")[:20]
+    if mode == "pro" and uploaded and len(uploaded) < 2:
+        return jsonify({"success": False, "error": "Добавьте минимум два изображения или запустите текстовый анализ без изображений."}), 400
+    if mode == "pro" and not uploaded and not description and not reference_urls:
+        return jsonify({"success": False, "error": "Без изображений добавьте описание проекта или ссылку на референс."}), 400
     if any(not item.filename for item in uploaded + object_uploaded):
         return jsonify({"success": False, "error": "Один из загруженных файлов не имеет имени."}), 400
 
@@ -58,9 +66,12 @@ def analyze():
             if context_keep:
                 context_parts.append(f"Важно сохранить: {context_keep}")
             analysis_description = "\n".join(context_parts)
-        result = analyze_references(
-            images, analysis_description, object_images=object_images, mode=mode
-        )
+        if mode == "pro" and not images:
+            result = generate_text_only_analysis(analysis_description, reference_urls)
+        else:
+            result = analyze_references(
+                images, analysis_description, object_images=object_images, mode=mode
+            )
         result["mode"] = mode
         return jsonify({"success": True, "data": result}), 200
     except ReferenceAnalysisError as exc:

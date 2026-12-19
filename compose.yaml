@@ -29,7 +29,14 @@ services:
     volumes:
       - ollama_data:/root/.ollama
       - ./Modelfile:/Modelfile:ro
-    command: ["sh", "-c", "ollama show qwen3-vl:4b >/dev/null 2>&1 || ollama pull qwen3-vl:4b; ollama show qwen3-vl:4b-instruct >/dev/null 2>&1 || ollama create qwen3-vl:4b-instruct -f /Modelfile"]
+    entrypoint: ["/bin/sh", "-c"]
+    command: >-
+      if ! ollama show qwen3-vl:4b >/dev/null 2>&1; then
+        ollama pull qwen3-vl:4b || exit $?;
+      fi;
+      if ! ollama show qwen3-vl:4b-instruct >/dev/null 2>&1; then
+        ollama create qwen3-vl:4b-instruct -f /Modelfile;
+      fi
     restart: "no"
 
   designity:

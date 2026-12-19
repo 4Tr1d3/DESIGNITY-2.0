@@ -30,6 +30,27 @@ def _validate_palette(payload):
     return None
 
 
+def _validate_typography(payload):
+    roles = payload.get("roles") if isinstance(payload, dict) else None
+    allowed_families = {
+        "system-ui, sans-serif", "Arial, sans-serif", "Georgia, serif",
+        "Trebuchet MS, sans-serif", "Courier New, monospace",
+    }
+    if not isinstance(roles, list) or len(roles) > 4:
+        return "Система должна содержать не более четырёх типографических ролей."
+    for role in roles:
+        if not isinstance(role, dict) or role.get("role") not in {"heading", "body", "accent"}:
+            return "Недопустимая роль типографики."
+        if role.get("family") not in allowed_families:
+            return "Выберите шрифт из доступного системного списка."
+        if not isinstance(role.get("size"), int) or not 10 <= role["size"] <= 96:
+            return "Размер шрифта должен быть от 10 до 96 px."
+    for field in ("style", "recommendations", "sample"):
+        if not isinstance(payload.get(field, ""), str) or len(payload.get(field, "")) > 1200:
+            return "Текст типографических настроек должен быть короче 1200 символов."
+    return None
+
+
 @projects_bp.get("/api/projects")
 def list_projects():
     try:
@@ -162,7 +183,7 @@ def save_project_artifact(project_id):
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
-    if kind in {"moodboard", "palette"}:
+    if kind in {"moodboard", "palette", "typography"}:
         project = _repository().get(project_id)
         if project is None:
             return jsonify({"success": False, "error": "Проект не найден."}), 404
@@ -170,6 +191,10 @@ def save_project_artifact(project_id):
             return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
     if kind == "palette":
         validation_error = _validate_palette(artifact_payload)
+        if validation_error:
+            return jsonify({"success": False, "error": validation_error}), 400
+    if kind == "typography":
+        validation_error = _validate_typography(artifact_payload)
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
     if kind == "moodboard":
@@ -225,8 +250,8 @@ def update_project_artifact(project_id, artifact_id):
     payload = request.get_json(silent=True) or {}
     kind = payload.get("kind")
     board = payload.get("payload")
-    if kind not in {"moodboard", "palette"}:
-        return jsonify({"success": False, "error": "Можно обновить только Moodboard или Color Studio."}), 400
+    if kind not in {"moodboard", "palette", "typography"}:
+        return jsonify({"success": False, "error": "Можно обновить только Moodboard или инструменты студии."}), 400
     if project.get("mode") != "pro":
         return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
     if kind == "palette":
@@ -239,6 +264,18 @@ def update_project_artifact(project_id, artifact_id):
         )
         if saved is None:
             return jsonify({"success": False, "error": "Палитра не найдена."}), 404
+        saved["payload"] = board
+        return jsonify({"success": True, "data": saved}), 200
+    if kind == "typography":
+        validation_error = _validate_typography(board)
+        if validation_error:
+            return jsonify({"success": False, "error": validation_error}), 400
+        saved = _repository().update_artifact(
+            project_id, artifact_id,
+            payload=json.dumps(board, ensure_ascii=False, separators=(",", ":")), kind=kind,
+        )
+        if saved is None:
+            return jsonify({"success": False, "error": "Типографическая система не найдена."}), 404
         saved["payload"] = board
         return jsonify({"success": True, "data": saved}), 200
     items = board.get("items") if isinstance(board, dict) else None

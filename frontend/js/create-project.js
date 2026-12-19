@@ -60,7 +60,8 @@ const UI_TRANSLATIONS = {
   "ВЫБОР ИИ": "AI PICK", "СИЛЬНЫЙ РЕФЕРЕНС": "TOP REFERENCE", "ВИЗУАЛЬНАЯ ВЫРАЗИТЕЛЬНОСТЬ": "VISUAL IMPACT", "Почему:": "Why:", "Опирается на референсы:": "Based on references:", "Рекомендуем вариант": "AI recommends option",
   "Сохранение в историю отключено в настройках.": "Saving to history is disabled in Settings.", "Проект создан.": "Project created.", "Без описания": "No description", "Описание пока не добавлено.": "No description added yet.", "Пространство идей": "Idea space", "Рабочее пространство": "Workspace",
   "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board",
-  "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette."
+  "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette.",
+  "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes"
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -868,6 +869,28 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
     // При восстановлении используем сохранённый бриф напрямую.
     // Запрос к ИИ выполняется только при обычном создании нового брифа.
     if (!briefData) {
+      let projectContext = null;
+      if (activeProjectId) {
+        try {
+          const projectResponse = await fetch(`/api/projects/${activeProjectId}`);
+          const projectPayload = await projectResponse.json();
+          if (projectResponse.ok && projectPayload.success) {
+            const artifacts = projectPayload.data.artifacts || [];
+            const paletteArtifact = artifacts.find((item) => item.kind === "palette");
+            const typographyArtifact = artifacts.find((item) => item.kind === "typography");
+            const moodboardArtifact = artifacts.find((item) => item.kind === "moodboard");
+            projectContext = {
+              palette: paletteArtifact?.payload?.colors || data.color_palette || [],
+              typography: typographyArtifact?.payload || data.typography || {},
+              moodboard_notes: (moodboardArtifact?.payload?.items || [])
+                .filter((item) => item.type === "note" && item.text?.trim())
+                .map((item) => item.text.trim()),
+            };
+          }
+        } catch (error) {
+          console.warn("Не удалось загрузить сохранённые инструменты проекта для брифа.", error);
+        }
+      }
       const response = await fetch("/api/create-brief", {
         method: "POST",
         headers: {
@@ -878,6 +901,7 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
           selected_features: selected,
           description: descriptionInput.value.trim(),
           language: appSettings.language,
+          project_context: projectContext,
         }),
       });
 
@@ -904,6 +928,10 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
 
     brief.append(createElement("h3", "", "Визуальный бриф проекта"));
     brief.append(createElement("p", "brief-intro", "Единое направление, собранное из выбранных референсов. Текст и рекомендации можно отредактировать."));
+    const appliedTools = briefData.project_context_applied;
+    if (appliedTools && (appliedTools.palette_count || appliedTools.typography_applied || appliedTools.moodboard_notes_count)) {
+      brief.append(createElement("aside", "brief-project-tools-note", "Материалы проекта учтены в брифе."));
+    }
 
     const briefHero = createElement("section", "brief-hero");
     briefHero.append(createElement("span", "brief-hero-kicker", "КОНЦЕПЦИЯ"));
@@ -1248,6 +1276,80 @@ let currentMoodboardArtifactId = null;
 let currentMoodboardItems = [];
 let currentPaletteArtifactId = null;
 let currentPalette = [];
+let currentTypographyArtifactId = null;
+let currentTypography = { style: "", recommendations: "", roles: [] };
+const TYPE_FAMILIES = ["system-ui, sans-serif", "Arial, sans-serif", "Georgia, serif", "Trebuchet MS, sans-serif", "Courier New, monospace"];
+const DEFAULT_TYPE_ROLES = [
+  { role: "heading", family: "Georgia, serif", size: 40 },
+  { role: "body", family: "system-ui, sans-serif", size: 16 },
+  { role: "accent", family: "Arial, sans-serif", size: 13 },
+];
+
+function renderTypographyStudio() {
+  const list = document.querySelector("#typography-studio-roles");
+  list.replaceChildren();
+  const notes = document.querySelector("#typography-studio-notes");
+  notes.value = [currentTypography.style, currentTypography.recommendations].filter(Boolean).join("\n\n");
+  notes.oninput = () => { currentTypography.style = notes.value; currentTypography.recommendations = ""; };
+  const savedRoles = Array.isArray(currentTypography.roles) ? currentTypography.roles : [];
+  currentTypography.roles = DEFAULT_TYPE_ROLES.map((defaults) => ({
+    ...defaults,
+    ...(savedRoles.find((role) => role.role === defaults.role) || {}),
+  }));
+  currentTypography.roles.forEach((role) => {
+    const row = createElement("article", "typography-role-row");
+    row.append(createElement("strong", "typography-role-label", ({ heading: "Заголовок", body: "Основной текст", accent: "Акцент" })[role.role]));
+    const familyLabel = createElement("label", "typography-control");
+    familyLabel.append(createElement("span", "", "Шрифт"));
+    const family = document.createElement("select");
+    TYPE_FAMILIES.forEach((font) => { const option = document.createElement("option"); option.value = font; option.textContent = font.split(",")[0]; family.append(option); });
+    family.value = TYPE_FAMILIES.includes(role.family) ? role.family : "system-ui, sans-serif";
+    family.addEventListener("change", () => { role.family = family.value; updateTypographyPreview(); });
+    familyLabel.append(family);
+    const sizeLabel = createElement("label", "typography-control");
+    sizeLabel.append(createElement("span", "", `${translateText("Размер")}: ${role.size} px`));
+    const size = document.createElement("input");
+    size.type = "range"; size.min = "10"; size.max = role.role === "heading" ? "72" : "32"; size.value = String(role.size);
+    size.addEventListener("input", () => { role.size = Number(size.value); sizeLabel.querySelector("span").textContent = `${translateText("Размер")}: ${role.size} px`; updateTypographyPreview(); });
+    sizeLabel.append(size);
+    row.append(familyLabel, sizeLabel);
+    list.append(row);
+  });
+  updateTypographyPreview();
+}
+
+function updateTypographyPreview() {
+  const preview = document.querySelector("#typography-sample");
+  const [heading, body, accent] = currentTypography.roles;
+  if (!heading || !body || !accent) return;
+  preview.querySelector("strong").style.cssText = `font-family:${heading.family};font-size:${heading.size}px`;
+  preview.querySelector("p").style.cssText = `font-family:${body.family};font-size:${body.size}px`;
+  preview.querySelector("span").style.cssText = `font-family:${accent.family};font-size:${accent.size}px`;
+}
+
+async function saveTypographyStudio() {
+  const button = document.querySelector("#typography-studio-save");
+  const status = document.querySelector("#typography-studio-status");
+  button.disabled = true;
+  const isNew = !currentTypographyArtifactId;
+  try {
+    const response = await fetch(isNew
+      ? `/api/projects/${currentMoodboardProjectId}/artifacts`
+      : `/api/projects/${currentMoodboardProjectId}/artifacts/${currentTypographyArtifactId}`, {
+      method: isNew ? "POST" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "typography", payload: currentTypography }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || "Не удалось сохранить типографику.");
+    currentTypographyArtifactId = result.data.id;
+    status.textContent = translateText("Типографика сохранена в проекте.");
+  } catch (error) {
+    status.textContent = error.message || translateText("Не удалось сохранить типографику.");
+  } finally {
+    button.disabled = false;
+  }
+}
 
 function renderColorStudio() {
   const list = document.querySelector("#color-studio-list");
@@ -1562,6 +1664,17 @@ async function openProjectWorkspace(projectId) {
     document.querySelector("#color-studio").hidden = project.mode !== "pro";
     document.querySelector("#color-studio-status").textContent = "";
     renderColorStudio();
+    const typographyArtifact = artifacts.find((artifact) => artifact.kind === "typography");
+    const analysisTypography = analysisArtifact?.payload?.typography || {};
+    currentTypographyArtifactId = typographyArtifact?.id || null;
+    currentTypography = typographyArtifact?.payload || {
+      style: analysisTypography.recommended_style || "",
+      recommendations: analysisTypography.recommendations || "",
+      roles: DEFAULT_TYPE_ROLES.map((role) => ({ ...role })),
+    };
+    document.querySelector("#typography-studio").hidden = project.mode !== "pro";
+    document.querySelector("#typography-studio-status").textContent = "";
+    renderTypographyStudio();
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
     const badge = document.querySelector("#projects-summary-mode");
@@ -1722,6 +1835,7 @@ document.querySelector("#color-studio-add").addEventListener("click", () => {
   renderColorStudio();
 });
 document.querySelector("#color-studio-save").addEventListener("click", saveColorPalette);
+document.querySelector("#typography-studio-save").addEventListener("click", saveTypographyStudio);
 document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());
@@ -1868,6 +1982,7 @@ async function saveToHistory(analysis, selectedFeatures, briefData) {
 }
 
 async function restoreFromHistory(entryId) {
+  activeProjectId = null;
   // Сначала получаем полную запись с сервера (включая analysis, selected_features, brief)
   try {
     const response = await fetch(`/api/history/${entryId}`);

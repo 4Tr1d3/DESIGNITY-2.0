@@ -356,6 +356,21 @@ class BriefTests(unittest.TestCase):
         self.assertFalse(mock_chat.call_args.kwargs["think"])
         self.assertEqual(mock_chat.call_args.kwargs["num_predict"], 2400)
 
+    def test_brief_applies_saved_project_tools(self):
+        response = {"concept": "Связная система", "color_palette": [], "key_elements": [], "final_recommendations": []}
+        project_context = {
+            "palette": [{"name": "Тёплый акцент", "hex": "#AABBCC", "usage": "Кнопки"}],
+            "typography": {"style": "Контрастные заголовки", "roles": [{"role": "heading", "family": "Georgia, serif", "size": 40}]},
+            "moodboard_notes": ["Сохранить много воздуха"],
+        }
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            result = generate_design_brief({"summary": "Тест"}, ["Композиция"], project_context=project_context)
+        prompt = mock_chat.call_args.args[0]
+        self.assertIn("#AABBCC", prompt)
+        self.assertIn("Georgia, serif", prompt)
+        self.assertIn("Сохранить много воздуха", prompt)
+        self.assertTrue(result["project_context_applied"]["typography_applied"])
+
 
 if __name__ == "__main__":
     unittest.main()

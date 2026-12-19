@@ -97,6 +97,7 @@ def create_brief():
             selected_features=payload.get("selected_features"),
             user_description=payload.get("description", ""),
             language=payload.get("language", "ru"),
+            project_context=payload.get("project_context"),
         )
         return jsonify({"success": True, "data": result}), 200
     except ReferenceAnalysisError as exc:

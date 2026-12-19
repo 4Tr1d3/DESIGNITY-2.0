@@ -160,6 +160,35 @@ class ProjectsApiTests(unittest.TestCase):
         })
         self.assertEqual(rejected.status_code, 400)
 
+    def test_saves_typography_studio_system(self):
+        created = self.client.post("/api/projects", json={"name": "Шрифты", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+        typography = {
+            "style": "Выразительный заголовок",
+            "recommendations": "Читаемый основной текст",
+            "sample": "Пример",
+            "roles": [
+                {"role": "heading", "family": "Georgia, serif", "size": 42},
+                {"role": "body", "family": "system-ui, sans-serif", "size": 16},
+                {"role": "accent", "family": "Arial, sans-serif", "size": 13},
+            ],
+        }
+        saved = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "typography", "payload": typography,
+        })
+        updated_payload = {**typography, "style": "Редакционный стиль"}
+        updated = self.client.put(f"/api/projects/{project_id}/artifacts/{saved.get_json()['data']['id']}", json={
+            "kind": "typography", "payload": updated_payload,
+        })
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.get_json()["data"]["payload"]["style"], "Редакционный стиль")
+
+        invalid = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "typography", "payload": {**typography, "roles": [{"role": "heading", "family": "evil", "size": 42}]},
+        })
+        self.assertEqual(invalid.status_code, 400)
+
     def test_uploads_asset_and_persists_artifact_in_workspace(self):
         created = self.client.post("/api/projects", json={"name": "Тест", "mode": "quick"})
         project_id = created.get_json()["data"]["id"]

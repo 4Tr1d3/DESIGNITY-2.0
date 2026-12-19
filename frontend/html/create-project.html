@@ -82,6 +82,14 @@
           <section><h3>Библиотека референсов</h3><p class="workspace-muted">Изображения, загруженные в этот проект. Ссылки на источники хранятся в материалах.</p><div id="workspace-assets" class="workspace-items reference-library-grid"></div></section>
           <section><h3>Материалы</h3><div id="workspace-artifacts" class="workspace-items"></div></section>
         </div>
+        <section class="typography-studio" id="typography-studio" hidden>
+          <div class="typography-studio-toolbar"><div><h3>Typography Studio</h3><p class="workspace-muted">Настрой иерархию текста и сохрани систему для проекта.</p></div><button id="typography-studio-save" type="button">Сохранить типографику</button></div>
+          <label class="typography-notes-label" for="typography-studio-notes">Направление и рекомендации</label>
+          <textarea id="typography-studio-notes" rows="3" maxlength="1200" placeholder="Например: выразительный заголовок, спокойный основной текст, хорошая читаемость"></textarea>
+          <div class="typography-studio-roles" id="typography-studio-roles"></div>
+          <div class="typography-sample" id="typography-sample" aria-live="polite"><strong>Заголовок проекта</strong><p>Пример основного текста для проверки читаемости и иерархии.</p><span>АКЦЕНТ · 01</span></div>
+          <p class="typography-studio-status" id="typography-studio-status" role="status" aria-live="polite"></p>
+        </section>
         <section class="color-studio" id="color-studio" hidden>
           <div class="color-studio-toolbar"><div><h3>Color Studio</h3><p class="workspace-muted">Настрой палитру проекта и сохрани её вместе с материалами.</p></div><div class="color-studio-actions"><button id="color-studio-add" type="button">Добавить цвет</button><button id="color-studio-save" type="button">Сохранить палитру</button></div></div>
           <div class="color-studio-list" id="color-studio-list"></div>

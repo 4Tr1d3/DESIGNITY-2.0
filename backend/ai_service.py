@@ -490,6 +490,7 @@ def generate_design_brief(
     selected_features: list[str],
     user_description: str = "",
     language: str = "ru",
+    project_context: dict | None = None,
 ) -> dict:
     """Создаёт дизайн-бриф с учётом выбранных пользователем характеристик."""
     if not isinstance(analysis, dict):
@@ -501,7 +502,8 @@ def generate_design_brief(
     if not clean_features:
         raise ReferenceAnalysisError("Выберите хотя бы одну характеристику для дизайн-брифа.")
 
-    prompt = build_brief_prompt(analysis, clean_features, user_description, language)
+    project_context = project_context if isinstance(project_context, dict) else {}
+    prompt = build_brief_prompt(analysis, clean_features, user_description, language, project_context)
     try:
         response_text = chat(prompt, images=None, think=False, num_predict=2400)
     except OllamaClientError as exc:
@@ -522,6 +524,14 @@ def generate_design_brief(
         result["key_elements"] = []
     if not isinstance(result["final_recommendations"], list):
         result["final_recommendations"] = []
+    if project_context:
+        saved_palette = project_context.get("palette")
+        moodboard_notes = project_context.get("moodboard_notes")
+        result["project_context_applied"] = {
+            "palette_count": min(len(saved_palette), 12) if isinstance(saved_palette, list) else 0,
+            "typography_applied": bool(project_context.get("typography")),
+            "moodboard_notes_count": min(len(moodboard_notes), 12) if isinstance(moodboard_notes, list) else 0,
+        }
 
     logger.info("Дизайн-бриф сформирован с учётом %s выбранных характеристик.", len(clean_features))
     return result

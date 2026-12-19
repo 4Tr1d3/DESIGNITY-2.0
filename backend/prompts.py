@@ -162,6 +162,7 @@ def build_brief_prompt(
     selected_features: list[str],
     user_description: str = "",
     language: str = "ru",
+    project_context: dict | None = None,
 ) -> str:
     # Брифу не нужны полные сырые ответы модели по каждому референсу.
     # Ограничиваем длину, чтобы 9 изображений не раздували prompt до предела контекста.
@@ -202,6 +203,30 @@ def build_brief_prompt(
         else:
             recommendations.append(_short_text(item, 240))
 
+    project_context = project_context if isinstance(project_context, dict) else {}
+    project_typography = project_context.get("typography") or {}
+    if not isinstance(project_typography, dict):
+        project_typography = {}
+    saved_palette = []
+    for item in (project_context.get("palette") or [])[:12]:
+        if isinstance(item, dict):
+            saved_palette.append({
+                "name": _short_text(item.get("name") or item.get("color"), 80),
+                "hex": _short_text(item.get("hex"), 7),
+                "usage": _short_text(item.get("usage"), 180),
+            })
+    saved_roles = []
+    raw_roles = project_typography.get("roles") or []
+    if isinstance(raw_roles, list):
+        for role in raw_roles[:4]:
+            if isinstance(role, dict):
+                saved_roles.append({
+                    "role": _short_text(role.get("role"), 30),
+                    "family": _short_text(role.get("family"), 80),
+                    "size": role.get("size") if isinstance(role.get("size"), int) else 0,
+                })
+    raw_notes = project_context.get("moodboard_notes") or []
+    safe_notes = [_short_text(value, 300) for value in raw_notes[:12]] if isinstance(raw_notes, list) else []
     source = {
         "project_description": _short_text(user_description, 400),
         "analysis_summary": _short_text(analysis.get("summary"), 300),
@@ -228,6 +253,17 @@ def build_brief_prompt(
         "extracted_color_palette": (analysis.get("color_palette") or [])[:6],
         "selected_features": [_short_text(value, 160) for value in selected_features[:30]],
     }
+    if saved_palette:
+        source["saved_project_palette"] = saved_palette
+    saved_typography = {
+        "style": _short_text(project_typography.get("style"), 300),
+        "recommendations": _short_text(project_typography.get("recommendations"), 500),
+        "roles": saved_roles,
+    }
+    if saved_typography["style"] or saved_typography["recommendations"] or saved_roles:
+        source["saved_typography_system"] = saved_typography
+    if safe_notes:
+        source["moodboard_notes"] = safe_notes
     source_json = json.dumps(source, ensure_ascii=False, separators=(",", ":"))
 
     return f"""
@@ -240,12 +276,12 @@ def build_brief_prompt(
 
 Правила:
 1. Обязательно учти каждый элемент selected_features.
-2. Используй описание проекта и все релевантные данные анализа; не выдумывай отсутствующие факты.
-3. Если данные противоречат друг другу, укажи компромисс кратко.
-4. Не выдумывай HEX-коды, названия шрифтов или целевую аудиторию. При отсутствии аудитории напиши «Требует уточнения».
-5. Пиши кратко и конкретно, чтобы ответ помещался в заданную схему.
+2. Если заданы saved_project_palette и saved_typography_system, используй их как сохранённые решения Color Studio и Typography Studio. Не заменяй выбранные значения произвольно.
+3. Используй описание проекта, сохранённые заметки Moodboard и релевантные данные анализа; не выдумывай отсутствующие факты.
+5. Не выдумывай HEX-коды, названия шрифтов или целевую аудиторию. При отсутствии аудитории напиши «Требует уточнения».
+6. Пиши кратко и конкретно, чтобы ответ помещался в заданную схему.
 
-Верни только один валидный JSON на русском языке по этой схеме:
+Верни только один валидный JSON на {"English" if language == "en" else "русском языке"} по этой схеме:
 {{
   "concept": "2–3 предложения с идеей и принципом объединения референсов",
   "visual_direction": "Формы, контраст, масштаб, фактуры и графические приёмы",

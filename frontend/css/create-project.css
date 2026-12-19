@@ -271,6 +271,12 @@ h1 span {
 }
 
 .quick-upload-group { margin: 24px 0 10px; }
+.quick-context-fields { display: grid; width: min(70%, 760px); grid-template-columns: 1fr; gap: 8px; margin: -10px 0 24px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(25,23,21,.96); }
+.quick-context-fields[hidden] { display: none; }
+.quick-context-fields label { margin-top: 6px; color: #e4dcd4; font-size: 13px; font-weight: 700; }
+.quick-context-fields label span { color: var(--muted); font-weight: 400; }
+.quick-context-fields input { min-height: 44px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 9px; background: #131211; color: var(--foreground); font: 14px var(--font); }
+.quick-context-fields input:focus { border-color: #9c6246; outline: none; }
 .quick-upload-group .description-label { margin-top: 0; }
 .upload-help { width: min(70%, 760px); margin: 0 0 13px; padding: 10px 14px; border-radius: 9px; background: rgba(16,16,15,.9); color: #d3cbc4; font-size: 13px; line-height: 1.5; }
 .object-upload-zone { min-height: 160px; width: min(70%, 760px); border-color: #9c6246; }
@@ -278,6 +284,11 @@ h1 span {
 .object-upload-zone.is-dragging { border-color: var(--orange); }
 .object-analysis-card { border-left: 3px solid var(--orange); }
 .object-recommendation { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #171513; }
+.quick-direction { border-color: #574237; background: linear-gradient(140deg,#211c19,#171513); }
+.quick-direction > h4 { margin: 8px 0; font-size: 18px; }
+.quick-change { margin: 10px 0; padding: 11px 13px; border-left: 2px solid #9c6246; background: #121110; }
+.quick-change p { margin: 5px 0; }
+.quick-change small { display: block; margin-top: 5px; }
 .object-recommendation p { margin: 7px 0; line-height: 1.55; }
 .object-recommendation small { color: var(--muted); line-height: 1.5; }
 .quick-color-ideas { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; }
@@ -531,7 +542,7 @@ h1 span {
   .upload-zone {
     min-height: 260px;
   }
-  .upload-help, .object-upload-zone { width: 100%; }
+  .upload-help, .object-upload-zone, .quick-context-fields { width: 100%; }
 
   .analyze-button {
     min-height: 68px;

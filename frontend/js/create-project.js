@@ -51,8 +51,9 @@ function updateCreationModeUI() {
     ? "Добавь идеи и примеры стиля, который тебе нравится."
     : "Собери изображения, которые задают визуальное направление проекта.";
   analyzeButton.textContent = isQuick ? "Проанализировать объект" : "Запустить анализ референсов";
+  document.querySelector("#quick-context-fields").hidden = !isQuick;
   creationModeDescription.textContent = isQuick
-    ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
+    ? "Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить."
     : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
   updateAnalyzeButtonState();
 }
@@ -80,12 +81,12 @@ function renderObjectFiles() {
     const url = URL.createObjectURL(file);
     previewUrls.add(url);
     preview.src = url;
-    preview.alt = `Фото объекта ${file.name}`;
+    preview.alt = `Текущий вариант ${file.name}`;
     const content = createElement("div", "selected-file-content");
-    content.append(createElement("span", "", file.name), createElement("small", "file-status is-valid", "Фото объекта"));
+    content.append(createElement("span", "", file.name), createElement("small", "file-status is-valid", "Текущий вариант"));
     const remove = createElement("button", "remove-file", "Удалить");
     remove.type = "button";
-    remove.setAttribute("aria-label", `Удалить фото объекта ${file.name}`);
+    remove.setAttribute("aria-label", `Удалить изображение ${file.name}`);
     remove.addEventListener("click", () => {
       selectedObjectImages.splice(index, 1);
       renderObjectFiles();
@@ -309,9 +310,40 @@ function renderAnalysis(data) {
   results.append(heading);
 
   if (data.object_analysis) {
+    const referenceNames = (data.images_analysis || []).map((image) => image.image_name || "Референс");
     const objectCard = createElement("section", "result-card object-analysis-card");
-    objectCard.append(createElement("h3", "", "Рекомендации для твоего объекта"));
+    objectCard.append(createElement("h3", "", "Варианты улучшения"));
     objectCard.append(createElement("p", "", data.object_analysis.summary || "Анализ объекта не получен."));
+    if (Array.isArray(data.object_analysis.observations) && data.object_analysis.observations.length) {
+      objectCard.append(createElement("h4", "", "Что видно на изображении"));
+      addList(objectCard, data.object_analysis.observations);
+    }
+    if (Array.isArray(data.object_analysis.directions) && data.object_analysis.directions.length) {
+      objectCard.append(createElement("h4", "", "Направления изменений"));
+      data.object_analysis.directions.forEach((item, index) => {
+        const direction = createElement("article", "object-recommendation quick-direction");
+        direction.append(createElement("span", "result-index", `ВАРИАНТ ${index + 1}`));
+        direction.append(createElement("h4", "", item.title || `Направление ${index + 1}`));
+        if (item.concept) direction.append(createElement("p", "", item.concept));
+        const steps = Array.isArray(item.changes) ? item.changes : [];
+        steps.forEach((change) => {
+          const changeRow = createElement("div", "quick-change");
+          changeRow.append(createElement("strong", "", change.area || "Элемент"));
+          changeRow.append(createElement("p", "", change.action || ""));
+          if (change.reason) changeRow.append(createElement("small", "", `Почему: ${change.reason}`));
+          if (Array.isArray(change.reference_indices) && change.reference_indices.length) {
+            const linkedReferences = change.reference_indices
+              .filter((referenceIndex) => Number.isInteger(referenceIndex) && referenceIndex > 0 && referenceIndex <= referenceNames.length)
+              .map((referenceIndex) => `${referenceIndex}. ${referenceNames[referenceIndex - 1]}`);
+            if (linkedReferences.length) {
+              changeRow.append(createElement("small", "", `Опирается на референсы: ${linkedReferences.join("; ")}`));
+            }
+          }
+          direction.append(changeRow);
+        });
+        objectCard.append(direction);
+      });
+    }
     const recommendations = Array.isArray(data.object_analysis.recommendations)
       ? data.object_analysis.recommendations
       : [];
@@ -852,6 +884,10 @@ async function runAnalysis() {
   selectedObjectImages.forEach((file) => formData.append("object_images", file));
 
   formData.append("description", descriptionInput.value.trim());
+  if (activeCreationMode === "quick") {
+    formData.append("context_type", document.querySelector("#quick-context-type").value.trim());
+    formData.append("context_keep", document.querySelector("#quick-context-keep").value.trim());
+  }
   formData.append("project_id", projectId);
   formData.append("mode", activeCreationMode);
 

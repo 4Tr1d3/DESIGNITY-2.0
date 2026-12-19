@@ -46,8 +46,20 @@ def analyze():
     try:
         images = [(item.filename, item.read()) for item in uploaded]
         object_images = [(item.filename, item.read()) for item in object_uploaded]
+        analysis_description = description
+        if mode == "quick":
+            context_type = (request.form.get("context_type") or "").strip()[:120]
+            context_keep = (request.form.get("context_keep") or "").strip()[:300]
+            context_parts = []
+            if context_type:
+                context_parts.append(f"Тип: {context_type}")
+            if description:
+                context_parts.append(f"Задача: {description}")
+            if context_keep:
+                context_parts.append(f"Важно сохранить: {context_keep}")
+            analysis_description = "\n".join(context_parts)
         result = analyze_references(
-            images, description, object_images=object_images, mode=mode
+            images, analysis_description, object_images=object_images, mode=mode
         )
         result["mode"] = mode
         return jsonify({"success": True, "data": result}), 200

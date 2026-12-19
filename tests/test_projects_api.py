@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import os
 import io
+from unittest.mock import patch
 from pathlib import Path
 
 import example_app
@@ -40,6 +41,24 @@ class ProjectsApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("фотографию объекта", response.get_json()["error"])
+
+    @patch("backend.api.analyze_references", return_value={"summary": "Готово"})
+    def test_quick_analysis_passes_generic_context_and_separate_images(self, analyze_mock):
+        response = self.client.post("/api/analyze", data={
+            "mode": "quick",
+            "context_type": "Постер",
+            "context_keep": "Логотип",
+            "description": "Сделать выразительнее",
+            "images": (io.BytesIO(b"reference-bytes"), "reference.png", "image/png"),
+            "object_images": (io.BytesIO(b"current-bytes"), "current.png", "image/png"),
+        }, content_type="multipart/form-data")
+
+        self.assertEqual(response.status_code, 200)
+        args, kwargs = analyze_mock.call_args
+        self.assertEqual(args[1], "Тип: Постер\nЗадача: Сделать выразительнее\nВажно сохранить: Логотип")
+        self.assertEqual(args[0], [("reference.png", b"reference-bytes")])
+        self.assertEqual(kwargs["object_images"], [("current.png", b"current-bytes")])
+        self.assertEqual(kwargs["mode"], "quick")
 
     def test_creates_and_lists_projects_for_both_modes(self):
         quick = self.client.post("/api/projects", json={

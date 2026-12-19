@@ -396,6 +396,18 @@ def analyze_references(
                 {"image_name": name, "extracted_colors": colors}
                 for (name, _), colors in zip(prepared_objects, object_palettes)
             ],
+            "reference_images": [
+                {
+                    "reference_number": index,
+                    "image_name": image.get("image_name"),
+                    "description": image.get("description"),
+                    "visual_style": image.get("visual_style"),
+                    "composition": image.get("composition"),
+                    "mood": image.get("mood"),
+                    "colors": image.get("colors", []),
+                }
+                for index, image in enumerate(result.get("images_analysis", []), start=1)
+            ],
             "reference_analysis": {
                 "summary": result.get("summary"),
                 "common_features": result.get("common_features"),
@@ -404,13 +416,24 @@ def analyze_references(
             },
         }
         quick_prompt = (
-            "Ты — консультант по интерьерному дизайну. Сравни переданные фото объекта с визуальными референсами. "
-            "Разделяй наблюдаемые факты и предположения. Не выдумывай размеры, бюджет, состояние скрытых коммуникаций "
-            "или конструктивные возможности. Дай практичные рекомендации по изменению пространства и объясни причину. "
-            "Верни только JSON по схеме: {object_summary: string, recommendations: "
-            "[{category: string, recommendation: string, reason: string}], color_suggestions: "
-            "[{name: string, hex: string, usage: string}], constraints: [string]}. Цвета — предложения, не точное "
-            "измерение пикселей. Контекст: " + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
+            "Ты — универсальный визуальный консультант. Первые изображения — текущий вариант, следующие текстовые "
+            "данные описывают задачу; референсы уже проанализированы в контексте. Текущим вариантом может быть "
+            "предмет, упаковка, графика, интерфейс, одежда, пространство или другой визуальный результат. "
+            "Не предполагай тип объекта, если он неясен по изображению или контексту. Сначала опиши только видимые "
+            "наблюдения и отдели их от предположений. Сформируй 2–3 различающихся, реалистичных направления улучшения. "
+            "Для каждого направления укажи: название, общий замысел и список конкретных изменений; в каждом изменении "
+            "обозначь область (где), действие (что и как сделать), причину и номера референсов, которые послужили "
+            "визуальной опорой (нумерация с 1; пустой список, если опоры нет). Номер должен совпадать с reference_number "
+            "в описаниях референсов. Учитывай пожелания и то, что пользователь "
+            "просит сохранить. Не выдумывай размеры, бюджет, свойства материалов, технические ограничения или факты, "
+            "которых нельзя увидеть. Отмечай вопросы, которые нужно уточнить перед реализацией. Не создавай URL и "
+            "не утверждай, что предлагаемый результат уже визуализирован. Цветовые идеи можно дать как предложения, "
+            "не как точное измерение пикселей. Верни только JSON по схеме: {object_summary: string, observations: "
+            "[string], directions: [{title: string, concept: string, changes: [{area: string, action: string, "
+            "reason: string, reference_indices: [number]}]}], recommendations: [{category: string, recommendation: "
+            "string, reason: string}], color_suggestions: [{name: string, hex: string, usage: string}], "
+            "constraints: [string]}. Контекст проекта и краткие результаты референсов: "
+            + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
         )
         try:
             quick_payload = _extract_json(chat(
@@ -430,6 +453,8 @@ def analyze_references(
                 for (name, _), colors in zip(prepared_objects, object_palettes)
             ],
             "summary": str(quick_payload.get("object_summary") or "Описание объекта не получено."),
+            "observations": quick_payload.get("observations") if isinstance(quick_payload.get("observations"), list) else [],
+            "directions": quick_payload.get("directions") if isinstance(quick_payload.get("directions"), list) else [],
             "recommendations": quick_payload.get("recommendations") if isinstance(quick_payload.get("recommendations"), list) else [],
             "color_suggestions": quick_payload.get("color_suggestions") if isinstance(quick_payload.get("color_suggestions"), list) else [],
             "constraints": quick_payload.get("constraints") if isinstance(quick_payload.get("constraints"), list) else [],

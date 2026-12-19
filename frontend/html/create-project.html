@@ -117,20 +117,27 @@
       <h1>Загрузи референсы<br>и начни <span>создавать</span></h1>
 
       <p class="description" id="creation-mode-description">
-        Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации.
+        Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить.
       </p>
 
-      <label class="description-label" for="project-description">ОПИСАНИЕ ПРОЕКТА (НЕОБЯЗАТЕЛЬНО)</label>
-      <textarea id="project-description" class="project-description" rows="2"
-        placeholder="Например: обновить кухню в тёплой современной гамме..."></textarea>
+      <label class="description-label" for="project-description">ЧТО ХОЧЕШЬ ИЗМЕНИТЬ? (НЕОБЯЗАТЕЛЬНО)</label>
+      <textarea id="project-description" class="project-description" rows="3"
+        placeholder="Опиши своими словами: что это, что хочется улучшить и что важно сохранить."></textarea>
+
+      <div class="quick-context-fields" id="quick-context-fields">
+        <label for="quick-context-type">Что это? <span>(необязательно)</span></label>
+        <input id="quick-context-type" type="text" maxlength="120" placeholder="Например: постер, рюкзак, экран приложения">
+        <label for="quick-context-keep">Что важно сохранить? <span>(необязательно)</span></label>
+        <input id="quick-context-keep" type="text" maxlength="300" placeholder="Например: логотип, форму, основные функции">
+      </div>
 
       <div class="quick-upload-group" id="quick-object-group">
-        <label class="description-label" for="object-input">ФОТО ТВОЕГО ОБЪЕКТА</label>
-        <p class="upload-help">Загрузи комнату или объект, который хочешь изменить. Можно добавить несколько ракурсов.</p>
+        <label class="description-label" for="object-input">ТЕКУЩИЙ ВАРИАНТ</label>
+        <p class="upload-help">Загрузи фото, макет или скриншот того, что хочешь улучшить. Можно добавить несколько изображений.</p>
         <label class="upload-zone object-upload-zone" id="object-upload-zone" for="object-input">
-          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать фотографии объекта">
-          <span class="upload-title" id="object-upload-title">Добавь фото объекта</span>
-          <span class="upload-subtitle" id="object-upload-subtitle">Например, кухню с нескольких ракурсов</span>
+          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения текущего варианта">
+          <span class="upload-title" id="object-upload-title">Добавь текущий вариант</span>
+          <span class="upload-subtitle" id="object-upload-subtitle">Предмет, экран, графику, одежду или пространство</span>
         </label>
         <div class="selected-files" id="selected-object-files" aria-live="polite"></div>
       </div>

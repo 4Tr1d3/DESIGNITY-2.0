@@ -155,13 +155,24 @@ class AnalysisTests(unittest.TestCase):
             "design_recommendations": [],
         }
         quick_response = {
-            "object_summary": "Небольшая кухня с нейтральной отделкой.",
+            "object_summary": "Текущий вариант использует нейтральную палитру.",
+            "observations": ["В центре композиции расположен основной объект."],
+            "directions": [{
+                "title": "Более выразительный акцент",
+                "concept": "Сохранить базовую композицию и усилить фокус.",
+                "changes": [{
+                    "area": "Центральная часть",
+                    "action": "Добавить контрастный цветовой акцент.",
+                    "reason": "В референсе 1 акцент направляет внимание.",
+                    "reference_indices": [1],
+                }],
+            }],
             "recommendations": [{
-                "category": "Цвет стен",
+                "category": "Цветовая палитра",
                 "recommendation": "Рассмотреть тёплый светлый оттенок.",
                 "reason": "Он поддержит спокойные референсы.",
             }],
-            "color_suggestions": [{"name": "Тёплый белый", "hex": "#F2EDE3", "usage": "Стены"}],
+            "color_suggestions": [{"name": "Тёплый белый", "hex": "#F2EDE3", "usage": "Фон"}],
             "constraints": ["Проверить освещение при дневном свете."],
         }
 
@@ -174,15 +185,21 @@ class AnalysisTests(unittest.TestCase):
         ) as chat_mock:
             result = analyze_references(
                 [("reference.png", make_png((230, 220, 205)))],
-                "Освежить кухню",
+                "Тип: постер\nЗадача: Сделать выразительнее\nВажно сохранить: логотип",
                 object_images=[("kitchen.png", make_png((170, 160, 145)))],
                 mode="quick",
             )
 
         self.assertEqual(result["object_analysis"]["summary"], quick_response["object_summary"])
-        self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цвет стен")
+        self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цветовая палитра")
+        self.assertEqual(result["object_analysis"]["directions"][0]["changes"][0]["reference_indices"], [1])
         self.assertEqual(chat_mock.call_count, 2)
         self.assertEqual(len(chat_mock.call_args_list[1].args[1]), 1)
+        prompt = chat_mock.call_args_list[1].args[0]
+        self.assertIn("универсальный визуальный консультант", prompt)
+        self.assertIn("Важно сохранить: логотип", prompt)
+        self.assertIn('"reference_number":1', prompt)
+        self.assertIn("Номер должен совпадать", prompt)
 
     def test_quick_mode_requires_object_image(self):
         with self.assertRaisesRegex(ReferenceAnalysisError, "фото объекта"):

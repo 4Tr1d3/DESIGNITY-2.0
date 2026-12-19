@@ -122,8 +122,21 @@
 
       <label class="description-label" for="project-description">ОПИСАНИЕ ПРОЕКТА (НЕОБЯЗАТЕЛЬНО)</label>
       <textarea id="project-description" class="project-description" rows="2"
-        placeholder="Например: айдентика кофейни в минималистичном стиле..."></textarea>
+        placeholder="Например: обновить кухню в тёплой современной гамме..."></textarea>
 
+      <div class="quick-upload-group" id="quick-object-group">
+        <label class="description-label" for="object-input">ФОТО ТВОЕГО ОБЪЕКТА</label>
+        <p class="upload-help">Загрузи комнату или объект, который хочешь изменить. Можно добавить несколько ракурсов.</p>
+        <label class="upload-zone object-upload-zone" id="object-upload-zone" for="object-input">
+          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать фотографии объекта">
+          <span class="upload-title" id="object-upload-title">Добавь фото объекта</span>
+          <span class="upload-subtitle" id="object-upload-subtitle">Например, кухню с нескольких ракурсов</span>
+        </label>
+        <div class="selected-files" id="selected-object-files" aria-live="polite"></div>
+      </div>
+
+      <label class="description-label" for="reference-input" id="reference-label">ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ</label>
+      <p class="upload-help" id="reference-help">Добавь идеи и примеры стиля, который тебе нравится.</p>
       <label class="upload-zone" id="upload-zone" for="reference-input">
         <input id="reference-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения для анализа">
         <svg width="103" height="103" viewBox="0 0 103 103" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -138,7 +151,7 @@
       </label>
 
       <button class="analyze-button" id="analyze-button" type="button" disabled>
-        Запустить анализ
+        Проанализировать объект
       </button>
 
       <p class="feedback" id="feedback" role="status" aria-live="polite"></p>

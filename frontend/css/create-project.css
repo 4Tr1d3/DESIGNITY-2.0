@@ -270,6 +270,21 @@ h1 span {
   border-color: #ff8a62;
 }
 
+.quick-upload-group { margin: 24px 0 10px; }
+.quick-upload-group .description-label { margin-top: 0; }
+.upload-help { width: min(70%, 760px); margin: 0 0 13px; padding: 10px 14px; border-radius: 9px; background: rgba(16,16,15,.9); color: #d3cbc4; font-size: 13px; line-height: 1.5; }
+.object-upload-zone { min-height: 160px; width: min(70%, 760px); border-color: #9c6246; }
+.object-upload-zone:hover,
+.object-upload-zone.is-dragging { border-color: var(--orange); }
+.object-analysis-card { border-left: 3px solid var(--orange); }
+.object-recommendation { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #171513; }
+.object-recommendation p { margin: 7px 0; line-height: 1.55; }
+.object-recommendation small { color: var(--muted); line-height: 1.5; }
+.quick-color-ideas { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; }
+.quick-color-idea { display: grid; grid-template-columns: 35px 1fr; gap: 3px 10px; align-items: center; padding: 10px; border-radius: 11px; background: #171513; }
+.quick-color-swatch { grid-row: span 2; width: 35px; height: 35px; border: 1px solid #ffffff44; border-radius: 50%; }
+.quick-color-idea small { color: var(--muted); font-size: 11px; }
+
 .upload-zone input {
   position: absolute;
   width: 1px;
@@ -516,6 +531,7 @@ h1 span {
   .upload-zone {
     min-height: 260px;
   }
+  .upload-help, .object-upload-zone { width: 100%; }
 
   .analyze-button {
     min-height: 68px;
@@ -636,6 +652,8 @@ h1 span {
     padding: 24px 15px;
     border-radius: 28px;
   }
+
+  .upload-help, .object-upload-zone { width: 100%; }
 
   .upload-icon {
     width: 68px;

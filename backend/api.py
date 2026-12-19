@@ -26,16 +26,30 @@ def ai_health():
 
 @ai_bp.post("/api/analyze")
 def analyze():
-    """Принимает multipart/form-data: images (повторяемое поле), description."""
+    """Analyzes object photos against visual references when supplied."""
     uploaded = request.files.getlist("images")
+    object_uploaded = request.files.getlist("object_images")
+    mode = (request.form.get("mode") or "pro").strip().lower()
     description = (request.form.get("description") or "").strip()
 
-    if not uploaded or any(not item.filename for item in uploaded):
-        return jsonify({"success": False, "error": "Добавьте изображения в поле images."}), 400
+    if mode not in {"quick", "pro"}:
+        return jsonify({"success": False, "error": "mode должен быть quick или pro."}), 400
+    if mode == "quick" and not object_uploaded:
+        return jsonify({"success": False, "error": "Добавьте фотографию объекта для Quick Mode."}), 400
+    if mode == "quick" and not uploaded:
+        return jsonify({"success": False, "error": "Добавьте хотя бы один визуальный референс."}), 400
+    if mode == "pro" and (not uploaded or len(uploaded) < 2):
+        return jsonify({"success": False, "error": "Добавьте минимум два изображения для анализа."}), 400
+    if any(not item.filename for item in uploaded + object_uploaded):
+        return jsonify({"success": False, "error": "Один из загруженных файлов не имеет имени."}), 400
 
     try:
         images = [(item.filename, item.read()) for item in uploaded]
-        result = analyze_references(images, description)
+        object_images = [(item.filename, item.read()) for item in object_uploaded]
+        result = analyze_references(
+            images, description, object_images=object_images, mode=mode
+        )
+        result["mode"] = mode
         return jsonify({"success": True, "data": result}), 200
     except ReferenceAnalysisError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400

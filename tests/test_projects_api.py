@@ -21,9 +21,25 @@ class ProjectsApiTests(unittest.TestCase):
         repository.initialize()
         example_app.app.extensions["project_repository"] = repository
         self.client = example_app.app.test_client()
+        self.addCleanup(self.temp_dir.cleanup)
+        self._previous_upload_dir = example_app.app.config.get("PROJECT_UPLOAD_DIR")
+        self.addCleanup(self._restore_upload_dir)
+
+    def _restore_upload_dir(self):
+        if self._previous_upload_dir is not None:
+            example_app.app.config["PROJECT_UPLOAD_DIR"] = self._previous_upload_dir
 
     def tearDown(self):
-        self.temp_dir.cleanup()
+        pass
+
+    def test_analyze_endpoint_requires_object_for_quick_mode(self):
+        response = self.client.post("/api/analyze", data={
+            "mode": "quick",
+            "images": (io.BytesIO(b"ref"), "ref.png", "image/png"),
+        }, content_type="multipart/form-data")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("фотографию объекта", response.get_json()["error"])
 
     def test_creates_and_lists_projects_for_both_modes(self):
         quick = self.client.post("/api/projects", json={

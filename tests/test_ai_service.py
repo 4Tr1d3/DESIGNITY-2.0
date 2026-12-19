@@ -146,6 +146,50 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(result["images_analysis"][0]["image_name"], "one.png")
         self.assertTrue(result["color_palette"])
 
+    def test_quick_mode_uses_object_images_and_returns_recommendations(self):
+        reference_response = {
+            "summary": "Светлый спокойный стиль",
+            "images_analysis": [{"description": "Референс"}],
+            "common_features": ["Светлая гамма"],
+            "style_keywords": ["спокойный"],
+            "design_recommendations": [],
+        }
+        quick_response = {
+            "object_summary": "Небольшая кухня с нейтральной отделкой.",
+            "recommendations": [{
+                "category": "Цвет стен",
+                "recommendation": "Рассмотреть тёплый светлый оттенок.",
+                "reason": "Он поддержит спокойные референсы.",
+            }],
+            "color_suggestions": [{"name": "Тёплый белый", "hex": "#F2EDE3", "usage": "Стены"}],
+            "constraints": ["Проверить освещение при дневном свете."],
+        }
+
+        with patch(
+            "backend.ai_service.chat",
+            side_effect=[
+                json.dumps(reference_response, ensure_ascii=False),
+                json.dumps(quick_response, ensure_ascii=False),
+            ],
+        ) as chat_mock:
+            result = analyze_references(
+                [("reference.png", make_png((230, 220, 205)))],
+                "Освежить кухню",
+                object_images=[("kitchen.png", make_png((170, 160, 145)))],
+                mode="quick",
+            )
+
+        self.assertEqual(result["object_analysis"]["summary"], quick_response["object_summary"])
+        self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цвет стен")
+        self.assertEqual(chat_mock.call_count, 2)
+        self.assertEqual(len(chat_mock.call_args_list[1].args[1]), 1)
+
+    def test_quick_mode_requires_object_image(self):
+        with self.assertRaisesRegex(ReferenceAnalysisError, "фото объекта"):
+            analyze_references(
+                [("reference.png", make_png())], mode="quick"
+            )
+
     def test_less_than_two_images_is_rejected(self):
         with self.assertRaises(ReferenceAnalysisError):
             analyze_references([("one.png", make_png())])

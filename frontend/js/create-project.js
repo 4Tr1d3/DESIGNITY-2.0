@@ -1,10 +1,12 @@
 const uploadZone = document.querySelector("#upload-zone");
 const fileInput = document.querySelector("#reference-input");
+const objectFileInput = document.querySelector("#object-input");
 const uploadTitle = document.querySelector("#upload-title");
 const uploadSubtitle = document.querySelector("#upload-subtitle");
 const analyzeButton = document.querySelector("#analyze-button");
 const feedback = document.querySelector("#feedback");
 const selectedFilesBox = document.querySelector("#selected-files");
+const selectedObjectFilesBox = document.querySelector("#selected-object-files");
 const descriptionInput = document.querySelector("#project-description");
 const results = document.querySelector("#results");
 const creationModeDescription = document.querySelector("#creation-mode-description");
@@ -21,27 +23,12 @@ let latestAnalysis = null;
 let analysisInProgress = false;
 let activeCreationMode = "quick";
 let activeProjectId = null;
+let selectedObjectImages = [];
 const previewUrls = new Set();
 
 function setFeedback(message, isError = true) {
   feedback.textContent = message;
   feedback.classList.toggle("is-success", !isError);
-}
-
-if (creationModeDescription && creationModeCards.length) {
-  creationModeCards.forEach((card) => {
-    card.addEventListener("click", () => {
-      activeCreationMode = card.dataset.mode;
-      creationModeCards.forEach((item) => {
-        const selected = item === card;
-        item.classList.toggle("is-selected", selected);
-        item.setAttribute("aria-pressed", String(selected));
-      });
-      creationModeDescription.textContent = activeCreationMode === "quick"
-        ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
-        : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
-    });
-  });
 }
 
 creationModeCards.forEach((card) => {
@@ -52,11 +39,23 @@ creationModeCards.forEach((card) => {
       item.classList.toggle("is-selected", selected);
       item.setAttribute("aria-pressed", String(selected));
     });
-    creationModeDescription.textContent = activeCreationMode === "quick"
-      ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
-      : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro. ";
+    updateCreationModeUI();
   });
 });
+
+function updateCreationModeUI() {
+  const isQuick = activeCreationMode === "quick";
+  document.querySelector("#quick-object-group").hidden = !isQuick;
+  document.querySelector("#reference-label").textContent = isQuick ? "ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ" : "РЕФЕРЕНСЫ ДЛЯ ПРОЕКТА";
+  document.querySelector("#reference-help").textContent = isQuick
+    ? "Добавь идеи и примеры стиля, который тебе нравится."
+    : "Собери изображения, которые задают визуальное направление проекта.";
+  analyzeButton.textContent = isQuick ? "Проанализировать объект" : "Запустить анализ референсов";
+  creationModeDescription.textContent = isQuick
+    ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
+    : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
+  updateAnalyzeButtonState();
+}
 
 function syncInputFiles() {
   const transfer = new DataTransfer();
@@ -65,9 +64,63 @@ function syncInputFiles() {
 }
 
 function updateAnalyzeButtonState() {
-  analyzeButton.disabled =
-    analysisInProgress || selectedImages.length < MIN_IMAGES;
+  const enoughReferences = activeCreationMode === "quick"
+    ? selectedImages.length >= 1
+    : selectedImages.length >= MIN_IMAGES;
+  const hasObject = activeCreationMode !== "quick" || selectedObjectImages.length > 0;
+  analyzeButton.disabled = analysisInProgress || !enoughReferences || !hasObject;
 }
+
+function renderObjectFiles() {
+  selectedObjectFilesBox.replaceChildren();
+  selectedObjectImages.forEach((file, index) => {
+    const item = createElement("div", "selected-file");
+    const preview = document.createElement("img");
+    preview.className = "selected-file-preview";
+    const url = URL.createObjectURL(file);
+    previewUrls.add(url);
+    preview.src = url;
+    preview.alt = `Фото объекта ${file.name}`;
+    const content = createElement("div", "selected-file-content");
+    content.append(createElement("span", "", file.name), createElement("small", "file-status is-valid", "Фото объекта"));
+    const remove = createElement("button", "remove-file", "Удалить");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Удалить фото объекта ${file.name}`);
+    remove.addEventListener("click", () => {
+      selectedObjectImages.splice(index, 1);
+      renderObjectFiles();
+    });
+    item.append(preview, content, remove);
+    selectedObjectFilesBox.append(item);
+  });
+  updateAnalyzeButtonState();
+}
+
+function addObjectFiles(files) {
+  const rejected = [];
+  for (const file of Array.from(files)) {
+    if (!ALLOWED_TYPES.includes(file.type)) rejected.push(`${file.name}: используйте JPG, PNG или WEBP`);
+    else if (file.size > MAX_FILE_SIZE) rejected.push(`${file.name}: размер больше 10 МБ`);
+    else if (selectedObjectImages.length >= MAX_IMAGES) rejected.push(`${file.name}: максимум ${MAX_IMAGES} фото объекта`);
+    else if (!selectedObjectImages.some((item) => item.name === file.name && item.size === file.size)) selectedObjectImages.push(file);
+  }
+  renderObjectFiles();
+  if (rejected.length) setFeedback(rejected.join(". "));
+}
+
+objectFileInput.addEventListener("change", () => addObjectFiles(objectFileInput.files));
+const objectUploadZone = document.querySelector("#object-upload-zone");
+["dragenter", "dragover"].forEach((eventName) => objectUploadZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  objectUploadZone.classList.add("is-dragging");
+}));
+["dragleave", "drop"].forEach((eventName) => objectUploadZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  objectUploadZone.classList.remove("is-dragging");
+}));
+objectUploadZone.addEventListener("drop", (event) => {
+  if (event.dataTransfer?.files?.length) addObjectFiles(event.dataTransfer.files);
+});
 
 function renderSelectedFiles() {
   uploadTitle.textContent = selectedImages.length
@@ -110,7 +163,7 @@ function renderSelectedFiles() {
 
     const status = document.createElement("small");
     status.className = "file-status is-valid";
-    status.textContent = "Готово к анализу";
+    status.textContent = activeCreationMode === "quick" ? "Визуальный референс" : "Готово к анализу";
 
     const remove = document.createElement("button");
     remove.type = "button";
@@ -185,6 +238,10 @@ function addFiles(files) {
   updateAnalyzeButtonState();
 }
 
+if (creationModeDescription && activeCreationMode === "quick") {
+  updateCreationModeUI();
+}
+
 fileInput.addEventListener("change", () => {
   addFiles(fileInput.files);
 });
@@ -250,6 +307,41 @@ function renderAnalysis(data) {
   );
 
   results.append(heading);
+
+  if (data.object_analysis) {
+    const objectCard = createElement("section", "result-card object-analysis-card");
+    objectCard.append(createElement("h3", "", "Рекомендации для твоего объекта"));
+    objectCard.append(createElement("p", "", data.object_analysis.summary || "Анализ объекта не получен."));
+    const recommendations = Array.isArray(data.object_analysis.recommendations)
+      ? data.object_analysis.recommendations
+      : [];
+    recommendations.forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const recommendation = createElement("article", "object-recommendation");
+      recommendation.append(createElement("strong", "", item.category || "Идея"));
+      recommendation.append(createElement("p", "", item.recommendation || ""));
+      if (item.reason) recommendation.append(createElement("small", "", `Почему: ${item.reason}`));
+      objectCard.append(recommendation);
+    });
+    if (Array.isArray(data.object_analysis.color_suggestions) && data.object_analysis.color_suggestions.length) {
+      objectCard.append(createElement("h4", "", "Цветовые идеи"));
+      const colorIdeas = createElement("div", "quick-color-ideas");
+      data.object_analysis.color_suggestions.forEach((item) => {
+        const color = createElement("article", "quick-color-idea");
+        const hex = /^#[0-9a-fA-F]{6}$/.test(item.hex || "") ? item.hex : "#777777";
+        const swatch = createElement("span", "quick-color-swatch");
+        swatch.style.backgroundColor = hex;
+        color.append(swatch, createElement("strong", "", item.name || hex), createElement("small", "", item.usage || ""));
+        colorIdeas.append(color);
+      });
+      objectCard.append(colorIdeas);
+    }
+    if (Array.isArray(data.object_analysis.constraints) && data.object_analysis.constraints.length) {
+      objectCard.append(createElement("h4", "", "Что стоит проверить на месте"));
+      addList(objectCard, data.object_analysis.constraints);
+    }
+    results.append(objectCard);
+  }
 
   // ОБЩАЯ КОНЦЕПЦИЯ
 
@@ -696,13 +788,22 @@ async function renderBrief(data, checkboxList, briefButton, savedBriefData = nul
 // АНАЛИЗ РЕФЕРЕНСОВ
 
 async function runAnalysis() {
-  if (selectedImages.length < MIN_IMAGES) {
-    setFeedback(
-      `Для анализа добавь минимум ${MIN_IMAGES} изображения.`
-    );
+  if (activeCreationMode === "quick" && !selectedObjectImages.length) {
+    setFeedback("Для Quick Mode добавь хотя бы одно фото объекта.");
     return;
   }
-
+  if (activeCreationMode === "quick" && selectedImages.length < 1) {
+    setFeedback("Добавь хотя бы один визуальный референс для сравнения с объектом.");
+    return;
+  }
+  if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES) {
+    setFeedback(`Для Pro Mode добавь минимум ${MIN_IMAGES} референса.`);
+    return;
+  }
+  if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES) {
+    setFeedback(`Для Pro Mode добавь минимум ${MIN_IMAGES} референса.`);
+    return;
+  }
   if (selectedImages.length > MAX_IMAGES) {
     setFeedback(
       `Можно загрузить максимум ${MAX_IMAGES} изображений.`
@@ -729,13 +830,16 @@ async function runAnalysis() {
     }
     projectId = projectPayload.data.id;
     activeProjectId = projectId;
-    const assetData = new FormData();
-    selectedImages.forEach((file) => assetData.append("files", file));
-    assetData.append("kind", "reference");
-    const assetResponse = await fetch(`/api/projects/${projectId}/assets`, { method: "POST", body: assetData });
-    const assetPayload = await assetResponse.json();
-    if (!assetResponse.ok || !assetPayload.success) {
-      throw new Error(assetPayload.error || "Не удалось сохранить изображения проекта.");
+    for (const [kind, files] of [["object", selectedObjectImages], ["reference", selectedImages]]) {
+      if (!files.length) continue;
+      const assetData = new FormData();
+      files.forEach((file) => assetData.append("files", file));
+      assetData.append("kind", kind);
+      const assetResponse = await fetch(`/api/projects/${projectId}/assets`, { method: "POST", body: assetData });
+      const assetPayload = await assetResponse.json();
+      if (!assetResponse.ok || !assetPayload.success) {
+        throw new Error(assetPayload.error || "Не удалось сохранить изображения проекта.");
+      }
     }
   } catch (error) {
     setFeedback(error.message || "Не удалось сохранить проект.");
@@ -745,9 +849,11 @@ async function runAnalysis() {
   selectedImages.forEach((file) => {
     formData.append("images", file);
   });
+  selectedObjectImages.forEach((file) => formData.append("object_images", file));
 
   formData.append("description", descriptionInput.value.trim());
   formData.append("project_id", projectId);
+  formData.append("mode", activeCreationMode);
 
   analyzeButton.disabled = true;
   analysisInProgress = true;
@@ -801,7 +907,7 @@ async function runAnalysis() {
   } finally {
     analysisInProgress = false;
     analyzeButton.disabled = false;
-    analyzeButton.textContent = "Запустить анализ";
+    analyzeButton.textContent = activeCreationMode === "quick" ? "Проанализировать объект" : "Запустить анализ референсов";
     updateAnalyzeButtonState();
   }
 }

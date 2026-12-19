@@ -263,11 +263,23 @@ def _compact_batch_result(result: dict) -> dict:
     }
 
 
-def analyze_references(images: list[tuple[str, bytes]], user_description: str = "") -> dict:
+def analyze_references(
+    images: list[tuple[str, bytes]],
+    user_description: str = "",
+    *,
+    object_images: list[tuple[str, bytes]] | None = None,
+    mode: str = "pro",
+) -> dict:
     """Анализирует 2–10 референсов локальной моделью Qwen3-VL."""
+    object_images = object_images or []
+    if mode not in {"quick", "pro"}:
+        raise ReferenceAnalysisError("Режим должен быть quick или pro.")
+    if mode == "quick" and not object_images:
+        raise ReferenceAnalysisError("Для Quick Mode нужно добавить фото объекта.")
     if not images:
         raise ReferenceAnalysisError("Необходимо загрузить изображения.")
-    if len(images) < MIN_IMAGES:
+    minimum_references = 1 if mode == "quick" else MIN_IMAGES
+    if len(images) < minimum_references:
         raise ReferenceAnalysisError("Для анализа необходимо загрузить минимум 2 изображения.")
     if len(images) > MAX_IMAGES:
         raise ReferenceAnalysisError("Можно загрузить максимум 10 изображений.")
@@ -283,14 +295,14 @@ def analyze_references(images: list[tuple[str, bytes]], user_description: str = 
             continue
         prepared_records.append((filename, raw_bytes, prepared, colors))
 
-    if len(prepared_records) < MIN_IMAGES:
+    if len(prepared_records) < minimum_references:
         if file_errors:
             details = " ".join(item["error"] for item in file_errors)
             raise ReferenceAnalysisError(
-                f"Для анализа нужно минимум {MIN_IMAGES} корректных изображения. {details}"
+                f"Для анализа нужно минимум {minimum_references} корректных изображения. {details}"
             )
         raise ReferenceAnalysisError(
-            f"Для анализа нужно минимум {MIN_IMAGES} корректных изображения."
+            f"Для анализа нужно минимум {minimum_references} корректных изображения."
         )
 
     valid_images = [(filename, raw_bytes) for filename, raw_bytes, _, _ in prepared_records]
@@ -361,6 +373,68 @@ def analyze_references(images: list[tuple[str, bytes]], user_description: str = 
         result["images_analysis"] = combined_images
 
     result = _validate_analysis_shape(result, valid_images, palettes)
+    if mode == "quick":
+        prepared_objects = []
+        object_palettes = []
+        object_errors = []
+        for filename, raw_bytes in object_images:
+            try:
+                prepared, colors = _prepare_image(raw_bytes, filename)
+                prepared_objects.append((filename, prepared))
+                object_palettes.append(colors)
+            except ReferenceAnalysisError as exc:
+                object_errors.append({"image_name": filename, "error": str(exc)})
+        if not prepared_objects:
+            details = " ".join(item["error"] for item in object_errors)
+            raise ReferenceAnalysisError(
+                "Для Quick Mode требуется хотя бы одно корректное фото объекта. " + details
+            )
+
+        context = {
+            "description": user_description,
+            "object_images": [
+                {"image_name": name, "extracted_colors": colors}
+                for (name, _), colors in zip(prepared_objects, object_palettes)
+            ],
+            "reference_analysis": {
+                "summary": result.get("summary"),
+                "common_features": result.get("common_features"),
+                "style_keywords": result.get("style_keywords"),
+                "design_recommendations": result.get("design_recommendations"),
+            },
+        }
+        quick_prompt = (
+            "Ты — консультант по интерьерному дизайну. Сравни переданные фото объекта с визуальными референсами. "
+            "Разделяй наблюдаемые факты и предположения. Не выдумывай размеры, бюджет, состояние скрытых коммуникаций "
+            "или конструктивные возможности. Дай практичные рекомендации по изменению пространства и объясни причину. "
+            "Верни только JSON по схеме: {object_summary: string, recommendations: "
+            "[{category: string, recommendation: string, reason: string}], color_suggestions: "
+            "[{name: string, hex: string, usage: string}], constraints: [string]}. Цвета — предложения, не точное "
+            "измерение пикселей. Контекст: " + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
+        )
+        try:
+            quick_payload = _extract_json(chat(
+                quick_prompt,
+                [image for _, image in prepared_objects],
+                think=False,
+                num_predict=2200,
+            ))
+        except (OllamaClientError, ReferenceAnalysisError) as exc:
+            raise ReferenceAnalysisError(
+                f"Не удалось сформировать рекомендации для объекта. {exc}"
+            ) from exc
+
+        result["object_analysis"] = {
+            "images": [
+                {"image_name": name, "colors": colors}
+                for (name, _), colors in zip(prepared_objects, object_palettes)
+            ],
+            "summary": str(quick_payload.get("object_summary") or "Описание объекта не получено."),
+            "recommendations": quick_payload.get("recommendations") if isinstance(quick_payload.get("recommendations"), list) else [],
+            "color_suggestions": quick_payload.get("color_suggestions") if isinstance(quick_payload.get("color_suggestions"), list) else [],
+            "constraints": quick_payload.get("constraints") if isinstance(quick_payload.get("constraints"), list) else [],
+            "file_errors": object_errors,
+        }
     if file_errors:
         result["file_errors"] = file_errors
     logger.info("Анализ референсов успешно завершён.")

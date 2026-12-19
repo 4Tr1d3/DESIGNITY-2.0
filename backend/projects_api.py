@@ -227,29 +227,47 @@ def upload_project_assets(project_id):
         return jsonify({"success": False, "error": "kind должен быть object или reference."}), 400
     if not files or any(not item.filename for item in files):
         return jsonify({"success": False, "error": "Выберите хотя бы один файл."}), 400
+    if len(files) > 20:
+        return jsonify({"success": False, "error": "В один проект можно загрузить не более 20 файлов за раз."}), 400
 
     root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads"))
     stored = []
     allowed_types = {"image/jpeg", "image/png", "image/webp"}
+    prepared_files = []
     for item in files:
         if item.mimetype not in allowed_types:
             return jsonify({"success": False, "error": "Разрешены только изображения JPG, PNG и WEBP."}), 400
         content = item.read()
         if not content or len(content) > 10 * 1024 * 1024:
             return jsonify({"success": False, "error": "Изображение пустое или превышает 10 МБ."}), 400
+        try:
+            normalized, _ = _prepare_image(content, item.filename)
+        except ReferenceAnalysisError as exc:
+            return jsonify({"success": False, "error": str(exc)}), 400
         safe_name = secure_filename(item.filename) or "image"
+        safe_name = f"{Path(safe_name).stem}.jpg"
+        prepared_files.append((safe_name, normalized))
+
+    for safe_name, content in prepared_files:
         relative = Path(project_id) / f"{uuid.uuid4().hex}_{safe_name}"
         destination = root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(content)
         asset = _repository().add_asset(
             project_id, kind=kind, filename=safe_name,
-            content_type=item.mimetype, storage_path=str(destination),
+            content_type="image/jpeg", storage_path=str(destination),
         )
         if asset is None:
             destination.unlink(missing_ok=True)
             return jsonify({"success": False, "error": "Проект не найден."}), 404
         stored.append({key: asset[key] for key in ("id", "kind", "filename", "content_type", "created_at")})
+    if request.form.get("replace") == "1":
+        removed_paths = _repository().remove_assets_except(project_id, kind, [item["id"] for item in stored])
+        root_resolved = root.resolve()
+        for stored_path in removed_paths:
+            old_path = Path(stored_path).resolve()
+            if root_resolved in old_path.parents:
+                old_path.unlink(missing_ok=True)
     return jsonify({"success": True, "data": stored}), 201
 
 
@@ -347,14 +365,18 @@ def save_project_artifact(project_id):
         if not valid_url:
             return jsonify({"success": False, "error": "Ссылка должна быть корректным HTTP(S)-адресом."}), 400
         artifact_payload = {"url": url, "host": parsed_url.hostname}
-    artifact = _repository().add_artifact(
-        project_id, kind=kind,
-        payload=json.dumps(artifact_payload, ensure_ascii=False, separators=(",", ":")),
-    )
+    serialized_payload = json.dumps(artifact_payload, ensure_ascii=False, separators=(",", ":"))
+    if kind in {"analysis", "brief"}:
+        artifact, created = _repository().save_project_artifact(
+            project_id, kind=kind, payload=serialized_payload,
+        )
+    else:
+        artifact = _repository().add_artifact(project_id, kind=kind, payload=serialized_payload)
+        created = True
     if artifact is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
     artifact["payload"] = artifact_payload
-    return jsonify({"success": True, "data": artifact}), 201
+    return jsonify({"success": True, "data": artifact}), (201 if created else 200)
 
 
 @projects_bp.put("/api/projects/<project_id>/artifacts/<artifact_id>")

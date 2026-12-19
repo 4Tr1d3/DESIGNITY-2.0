@@ -19,7 +19,8 @@ os.environ.pop("OLLAMA_NUM_CTX", None)
 class ProjectsApiTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
-        repository = ProjectRepository(Path(self.temp_dir.name) / "projects.sqlite3")
+        self.database_path = Path(self.temp_dir.name) / "projects.sqlite3"
+        repository = ProjectRepository(self.database_path)
         repository.initialize()
         example_app.app.extensions["project_repository"] = repository
         self.client = example_app.app.test_client()
@@ -100,6 +101,41 @@ class ProjectsApiTests(unittest.TestCase):
         filtered = self.client.get("/api/projects?mode=quick").get_json()["data"]
         self.assertEqual([item["name"] for item in filtered], ["Кухня"])
 
+    def test_generation_history_persists_across_repository_reinitialization(self):
+        created = self.client.post("/api/history", json={
+            "description": "Комната", "analysis": {"summary": "Тёплый минимализм"},
+            "selected_features": ["Палитра"], "brief": {"concept": "Светлый интерьер"},
+        })
+        entry_id = created.get_json()["data"]["id"]
+        replacement_repository = ProjectRepository(self.database_path)
+        replacement_repository.initialize()
+        example_app.app.extensions["project_repository"] = replacement_repository
+
+        restored = self.client.get(f"/api/history/{entry_id}")
+        listed = self.client.get("/api/history")
+
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(restored.get_json()["data"]["brief"]["concept"], "Светлый интерьер")
+        self.assertEqual(listed.get_json()["data"][0]["summary"], "Тёплый минимализм")
+
+    def test_reanalysis_replaces_the_project_analysis_instead_of_duplicating_it(self):
+        project_id = self.client.post("/api/projects", json={
+            "name": "Тест", "mode": "quick",
+        }).get_json()["data"]["id"]
+        first = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "analysis", "payload": {"summary": "Первый проход"},
+        })
+        repeated = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "analysis", "payload": {"summary": "Уточнённый проход"},
+        })
+        artifacts = self.client.get(f"/api/projects/{project_id}").get_json()["data"]["artifacts"]
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(first.get_json()["data"]["id"], repeated.get_json()["data"]["id"])
+        self.assertEqual([item["kind"] for item in artifacts], ["analysis"])
+        self.assertEqual(artifacts[0]["payload"]["summary"], "Уточнённый проход")
+
     def test_rejects_invalid_mode_and_missing_name(self):
         bad_mode = self.client.post("/api/projects", json={"name": "Тест", "mode": "team"})
         no_name = self.client.post("/api/projects", json={"mode": "quick"})
@@ -135,7 +171,7 @@ class ProjectsApiTests(unittest.TestCase):
         example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
         self.client.post(
             f"/api/projects/{project_id}/assets",
-            data={"kind": "reference", "files": (io.BytesIO(b"ref"), "ref.png", "image/png")},
+            data={"kind": "reference", "files": (io.BytesIO(self._png_bytes()), "ref.png", "image/png")},
             content_type="multipart/form-data",
         )
         files = [path for path in upload_root.rglob("*") if path.is_file()]
@@ -248,22 +284,59 @@ class ProjectsApiTests(unittest.TestCase):
 
         uploaded = self.client.post(
             f"/api/projects/{project_id}/assets",
-            data={"kind": "object", "files": (io.BytesIO(b"fake-image-data"), "room.png", "image/png")},
+            data={"kind": "object", "files": (io.BytesIO(self._png_bytes()), "room.png", "image/png")},
             content_type="multipart/form-data",
         )
         self.assertEqual(uploaded.status_code, 201)
         asset = uploaded.get_json()["data"][0]
         downloaded = self.client.get(f"/api/projects/{project_id}/assets/{asset['id']}")
         self.assertEqual(downloaded.status_code, 200)
-        self.assertEqual(downloaded.data, b"fake-image-data")
+        self.assertEqual(downloaded.mimetype, "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(downloaded.data)).format, "JPEG")
+        downloaded.close()
 
         saved = self.client.post(f"/api/projects/{project_id}/artifacts", json={
             "kind": "analysis", "payload": {"summary": "Светлая палитра"},
         })
         self.assertEqual(saved.status_code, 201)
         workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
-        self.assertEqual(workspace["assets"][0]["filename"], "room.png")
+        self.assertEqual(workspace["assets"][0]["filename"], "room.jpg")
         self.assertEqual(workspace["artifacts"][0]["payload"]["summary"], "Светлая палитра")
+
+    def test_replacing_project_image_set_removes_stale_assets_and_files(self):
+        project_id = self.client.post("/api/projects", json={
+            "name": "Обновление файлов", "mode": "quick",
+        }).get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+        first = self.client.post(f"/api/projects/{project_id}/assets", data={
+            "kind": "object", "files": (io.BytesIO(self._png_bytes()), "old.png", "image/png"),
+        }, content_type="multipart/form-data")
+        old_id = first.get_json()["data"][0]["id"]
+
+        replaced = self.client.post(f"/api/projects/{project_id}/assets", data={
+            "kind": "object", "replace": "1",
+            "files": (io.BytesIO(self._png_bytes((30, 30, 30))), "new.png", "image/png"),
+        }, content_type="multipart/form-data")
+        workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
+        old_asset = self.client.get(f"/api/projects/{project_id}/assets/{old_id}")
+
+        self.assertEqual(replaced.status_code, 201)
+        self.assertEqual([asset["filename"] for asset in workspace["assets"]], ["new.jpg"])
+        self.assertEqual(old_asset.status_code, 404)
+        self.assertEqual([path.name.split("_", 1)[-1] for path in upload_root.rglob("*") if path.is_file()], ["new.jpg"])
+
+    def test_project_upload_rejects_fake_image_mimetype(self):
+        project_id = self.client.post("/api/projects", json={
+            "name": "Проверка файла", "mode": "pro",
+        }).get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+        response = self.client.post(f"/api/projects/{project_id}/assets", data={
+            "kind": "reference", "files": (io.BytesIO(b"not an image"), "fake.png", "image/png"),
+        }, content_type="multipart/form-data")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(upload_root.exists())
 
     def test_reference_image_can_be_previewed_and_removed_from_library(self):
         created = self.client.post("/api/projects", json={"name": "Moodboard", "mode": "pro"})
@@ -272,7 +345,7 @@ class ProjectsApiTests(unittest.TestCase):
         example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
         uploaded = self.client.post(
             f"/api/projects/{project_id}/assets",
-            data={"kind": "reference", "files": (io.BytesIO(b"image-data"), "ref.png", "image/png")},
+            data={"kind": "reference", "files": (io.BytesIO(self._png_bytes()), "ref.png", "image/png")},
             content_type="multipart/form-data",
         )
         asset_id = uploaded.get_json()["data"][0]["id"]
@@ -315,7 +388,7 @@ class ProjectsApiTests(unittest.TestCase):
         project_id = created.get_json()["data"]["id"]
         uploaded = self.client.post(
             f"/api/projects/{project_id}/assets",
-            data={"kind": "reference", "files": (io.BytesIO(b"ref"), "ref.png", "image/png")},
+            data={"kind": "reference", "files": (io.BytesIO(self._png_bytes()), "ref.png", "image/png")},
             content_type="multipart/form-data",
         )
         asset_id = uploaded.get_json()["data"][0]["id"]

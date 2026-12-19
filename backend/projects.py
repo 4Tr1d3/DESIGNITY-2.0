@@ -68,6 +68,54 @@ class ProjectRepository:
                     created_at TEXT NOT NULL
                 )"""
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS generation_history (
+                    id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    payload TEXT NOT NULL
+                )"""
+            )
+
+    def add_history_entry(self, entry: dict) -> dict:
+        with self._connection() as connection:
+            connection.execute(
+                "INSERT INTO generation_history (id, created_at, payload) VALUES (?, ?, ?)",
+                (entry["id"], entry["created_at"], json.dumps(entry, ensure_ascii=False)),
+            )
+        return entry
+
+    def list_history(self) -> list[dict]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT payload FROM generation_history ORDER BY created_at DESC"
+            ).fetchall()
+        entries = []
+        for row in rows:
+            try:
+                entry = json.loads(row["payload"])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if isinstance(entry, dict):
+                entries.append(entry)
+        return entries
+
+    def get_history_entry(self, entry_id: str) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT payload FROM generation_history WHERE id = ?", (entry_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            entry = json.loads(row["payload"])
+        except (TypeError, json.JSONDecodeError):
+            return None
+        return entry if isinstance(entry, dict) else None
+
+    def remove_history_entry(self, entry_id: str) -> bool:
+        with self._connection() as connection:
+            cursor = connection.execute("DELETE FROM generation_history WHERE id = ?", (entry_id,))
+        return cursor.rowcount > 0
 
     @staticmethod
     def _clean_payload(payload: object, *, partial: bool = False) -> dict:
@@ -214,6 +262,23 @@ class ProjectRepository:
             )
         return row["storage_path"]
 
+    def remove_assets_except(self, project_id: str, kind: str, keep_ids: list[str]) -> list[str]:
+        with self._connection() as connection:
+            if keep_ids:
+                placeholders = ",".join("?" for _ in keep_ids)
+                rows = connection.execute(
+                    f"SELECT id, storage_path FROM project_assets WHERE project_id = ? AND kind = ? AND id NOT IN ({placeholders})",
+                    (project_id, kind, *keep_ids),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT id, storage_path FROM project_assets WHERE project_id = ? AND kind = ?",
+                    (project_id, kind),
+                ).fetchall()
+            if rows:
+                connection.executemany("DELETE FROM project_assets WHERE id = ?", [(row["id"],) for row in rows])
+        return [row["storage_path"] for row in rows]
+
     def add_artifact(self, project_id: str, *, kind: str, payload: str) -> dict | None:
         artifact = {
             "id": str(uuid.uuid4()), "project_id": project_id, "kind": kind,
@@ -228,6 +293,51 @@ class ProjectRepository:
                 artifact,
             )
         return artifact
+
+    def save_project_artifact(self, project_id: str, *, kind: str, payload: str) -> tuple[dict | None, bool]:
+        """Keep the latest analysis and brief as one canonical artifact per project."""
+        with self._connection() as connection:
+            if connection.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                return None, False
+            existing = None
+            if kind in {"analysis", "brief"}:
+                existing_items = connection.execute(
+                    "SELECT id FROM project_artifacts WHERE project_id = ? AND kind = ? ORDER BY created_at DESC",
+                    (project_id, kind),
+                ).fetchall()
+                existing = existing_items[0] if existing_items else None
+                if len(existing_items) > 1:
+                    connection.executemany(
+                        "DELETE FROM project_artifacts WHERE id = ?",
+                        [(item["id"],) for item in existing_items[1:]],
+                    )
+            if existing:
+                connection.execute(
+                    "UPDATE project_artifacts SET payload = ? WHERE id = ?",
+                    (payload, existing["id"]),
+                )
+                connection.execute(
+                    "UPDATE projects SET updated_at = ? WHERE id = ?",
+                    (datetime.now(timezone.utc).isoformat(), project_id),
+                )
+                row = connection.execute(
+                    "SELECT id, project_id, kind, payload, created_at FROM project_artifacts WHERE id = ?",
+                    (existing["id"],),
+                ).fetchone()
+                return dict(row), False
+            artifact = {
+                "id": str(uuid.uuid4()), "project_id": project_id, "kind": kind,
+                "payload": payload, "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            connection.execute(
+                "INSERT INTO project_artifacts (id, project_id, kind, payload, created_at) VALUES (:id, :project_id, :kind, :payload, :created_at)",
+                artifact,
+            )
+            connection.execute(
+                "UPDATE projects SET updated_at = ? WHERE id = ?",
+                (artifact["created_at"], project_id),
+            )
+        return artifact, True
 
     def update_artifact(self, project_id: str, artifact_id: str, *, payload: str,
                         kind: str = "moodboard") -> dict | None:

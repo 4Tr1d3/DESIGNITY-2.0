@@ -112,7 +112,7 @@ body {
   min-height: 100vh;
   margin-left: 340px;
   padding: 80px 48px 70px 55px;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
 }
 
@@ -161,6 +161,50 @@ h1 span {
   line-height: 1.45;
   font-weight: 600;
 }
+
+.creation-mode-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 700px);
+  margin: 0 0 35px;
+}
+
+.creation-mode-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  min-height: 84px;
+  padding: 16px 42px 15px 16px;
+  border: 1px solid #49413a;
+  border-radius: 16px;
+  background: rgba(26, 24, 22, .88);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+
+.creation-mode-card:hover { transform: translateY(-2px); border-color: #9c6246; }
+.creation-mode-card.is-selected { border-color: var(--orange); background: rgba(51, 35, 27, .94); box-shadow: 0 0 0 1px rgba(255, 105, 56, .14); }
+.creation-mode-icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 11px; background: #30251f; color: var(--orange); font-size: 19px; }
+.creation-mode-copy { display: flex; flex-direction: column; gap: 5px; }
+.creation-mode-copy strong { font-size: 15px; }
+.creation-mode-copy small { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.creation-mode-check { position: absolute; top: 14px; right: 14px; display: none; color: var(--orange); font-weight: 800; }
+.creation-mode-card.is-selected .creation-mode-check { display: block; }
+
+.main-content > .reference-art,
+.main-content > .decorative-orbit,
+.main-content > .decorative-cross,
+.main-content > .decorative-star { z-index: 0; }
+
+.main-content > .reference-art { top: 0; right: 0; width: min(40vw, 760px); height: 100vh; opacity: .8; }
+.main-content > .decorative-orbit { z-index: 0; }
+.main-content > .create-panel,
+.main-content > .projects-section,
+.main-content > .history-section { position: relative; z-index: 2; }
 
 /* ЗОНА ЗАГРУЗКИ — это отдельный интерфейсный элемент.
    Декоративные изображения справа не получают рамок или скруглений. */
@@ -264,7 +308,7 @@ h1 span {
 
 .reference-art {
   position: absolute;
-  z-index: 1;
+  z-index: 0;
   top: 0;
   right: 0;
   width: 34%;
@@ -293,6 +337,10 @@ h1 span {
   left: 30%;
   transform: rotate(11deg);
 }
+
+.reference-architecture { width: clamp(170px, 15vw, 250px); top: 68%; left: -4%; transform: rotate(7deg); }
+.reference-orbit { width: clamp(125px, 12vw, 195px); top: 74%; left: 53%; transform: rotate(-8deg); }
+.reference-statue { width: clamp(150px, 14vw, 225px); top: 11%; left: 49%; transform: rotate(5deg); }
 
 /* ОРБИТЫ И ДЕКОРАТИВНЫЕ ЗВЁЗДЫ */
 
@@ -324,7 +372,7 @@ h1 span {
 
 .decorative-cross {
   position: absolute;
-  z-index: 1;
+  z-index: 0;
   transform: rotate(15deg);
 }
 
@@ -343,7 +391,7 @@ h1 span {
 
 .decorative-star {
   position: absolute;
-  z-index: 1;
+  z-index: 0;
   width: 40px;
   height: 40px;
 
@@ -569,6 +617,12 @@ h1 span {
   .orbit-bottom {
     right: -65%;
   }
+}
+
+@media (max-width: 560px) {
+  .creation-mode-picker { grid-template-columns: 1fr; gap: 9px; margin-bottom: 27px; }
+  .creation-mode-card { min-height: 74px; }
+  .main-content > .reference-art { width: 70vw; opacity: .35; }
 }
 
 @media (max-width: 390px) {

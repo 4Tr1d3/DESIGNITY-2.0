@@ -75,6 +75,9 @@
       <!-- Изображения уже содержат собственную форму и обводку. Не добавлять им рамки или border-radius. -->
       <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
       <img class="reference-stairs" src="../assets/stairs-reference.png" alt="">
+      <img class="reference-architecture" src="../assets/arch.png" alt="">
+      <img class="reference-orbit" src="../assets/round.png" alt="">
+      <img class="reference-statue" src="../assets/STATUE%201.png" alt="">
     </div>
     <div class="decorative-cross cross-top">
       <svg width="105" height="105" viewBox="0 0 95 95" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -132,11 +135,23 @@
         <div class="heading-line"></div>
       </div>
 
+      <div class="creation-mode-picker" role="group" aria-label="Режим создания проекта">
+        <button class="creation-mode-card is-selected" type="button" data-mode="quick" aria-pressed="true">
+          <span class="creation-mode-icon" aria-hidden="true">✳</span>
+          <span class="creation-mode-copy"><strong>Quick</strong><small>Фото объекта, референсы и понятные рекомендации</small></span>
+          <span class="creation-mode-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="creation-mode-card" type="button" data-mode="pro" aria-pressed="false">
+          <span class="creation-mode-icon" aria-hidden="true">◈</span>
+          <span class="creation-mode-copy"><strong>Pro</strong><small>Профессиональный проект и инструменты дизайнера</small></span>
+          <span class="creation-mode-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
       <h1>Загрузи референсы<br>и начни <span>создавать</span></h1>
 
-      <p class="description">
-        Добавь несколько изображений, и Designity найдет связи,<br class="desktop-break">
-        проанализирует стили и создаст дизайн
+      <p class="description" id="creation-mode-description">
+        Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации.
       </p>
 
       <label class="description-label" for="project-description">ОПИСАНИЕ ПРОЕКТА (НЕОБЯЗАТЕЛЬНО)</label>

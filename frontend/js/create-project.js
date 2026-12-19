@@ -7,6 +7,8 @@ const feedback = document.querySelector("#feedback");
 const selectedFilesBox = document.querySelector("#selected-files");
 const descriptionInput = document.querySelector("#project-description");
 const results = document.querySelector("#results");
+const creationModeDescription = document.querySelector("#creation-mode-description");
+const creationModeCards = document.querySelectorAll(".creation-mode-card");
 
 const MIN_IMAGES = 2;
 const MAX_IMAGES = 10;
@@ -17,12 +19,43 @@ let selectedImages = [];
 let rejectedFiles = [];
 let latestAnalysis = null;
 let analysisInProgress = false;
+let activeCreationMode = "quick";
 const previewUrls = new Set();
 
 function setFeedback(message, isError = true) {
   feedback.textContent = message;
   feedback.classList.toggle("is-success", !isError);
 }
+
+if (creationModeDescription && creationModeCards.length) {
+  creationModeCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      activeCreationMode = card.dataset.mode;
+      creationModeCards.forEach((item) => {
+        const selected = item === card;
+        item.classList.toggle("is-selected", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
+      creationModeDescription.textContent = activeCreationMode === "quick"
+        ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
+        : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro.";
+    });
+  });
+}
+
+creationModeCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    activeCreationMode = card.dataset.mode;
+    creationModeCards.forEach((item) => {
+      const selected = item === card;
+      item.classList.toggle("is-selected", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
+    creationModeDescription.textContent = activeCreationMode === "quick"
+      ? "Загрузи фотографию объекта и несколько референсов. Designity предложит цветовые решения и объяснит рекомендации."
+      : "Собери референсы и подготовь основу профессионального проекта. Рабочие инструменты доступны в пространстве Pro. ";
+  });
+});
 
 function syncInputFiles() {
   const transfer = new DataTransfer();
@@ -669,12 +702,34 @@ async function runAnalysis() {
   }
 
   const formData = new FormData();
+  let projectId = null;
+
+  try {
+    const projectResponse = await fetch("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: descriptionInput.value.trim().slice(0, 120) || (activeCreationMode === "quick" ? "Новый Quick проект" : "Новый Pro проект"),
+        description: descriptionInput.value.trim(),
+        mode: activeCreationMode,
+      }),
+    });
+    const projectPayload = await projectResponse.json();
+    if (!projectResponse.ok || !projectPayload.success) {
+      throw new Error(projectPayload.error || "Не удалось сохранить проект.");
+    }
+    projectId = projectPayload.data.id;
+  } catch (error) {
+    setFeedback(error.message || "Не удалось сохранить проект.");
+    return;
+  }
 
   selectedImages.forEach((file) => {
     formData.append("images", file);
   });
 
   formData.append("description", descriptionInput.value.trim());
+  formData.append("project_id", projectId);
 
   analyzeButton.disabled = true;
   analysisInProgress = true;

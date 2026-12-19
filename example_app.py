@@ -16,6 +16,8 @@ logging.basicConfig(
 )
 
 from backend.api import ai_bp  # noqa: E402
+from backend.projects import ProjectRepository  # noqa: E402
+from backend.projects_api import projects_bp  # noqa: E402
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -23,6 +25,14 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 105 * 1024 * 1024
 app.register_blueprint(ai_bp)
+app.register_blueprint(projects_bp)
+
+# SQLite is local, free and durable across container restarts when /app/data is mounted.
+project_repository = ProjectRepository(
+    os.getenv("DESIGNITY_DB_PATH", str(BASE_DIR / "data" / "designity.sqlite3"))
+)
+project_repository.initialize()
+app.extensions["project_repository"] = project_repository
 
 # --- История генераций (в памяти, MVP) ---
 history_store: list[dict] = []

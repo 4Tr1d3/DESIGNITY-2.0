@@ -62,6 +62,7 @@ const UI_TRANSLATIONS = {
   "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board",
   "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette.",
   "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes",
+  "Продолжить проект в Pro": "Continue this project in Pro", "Переводим Quick-проект в Pro…": "Opening the Quick project in Pro…", "Проект открыт в Pro. Все фото, анализы и материалы сохранены.": "Project opened in Pro. Its images, analyses, and materials are preserved.",
   "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached image", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You", "Проверяем локальную AI-модель…": "Checking the local AI model…", "Локальная AI-модель доступна.": "Local AI model is ready.", "Не удаётся подключиться к Ollama. Проверьте контейнер Ollama.": "Cannot connect to Ollama. Check the Ollama container.", "Ollama и выбранная модель доступны.": "Ollama and the selected model are ready."
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
@@ -1774,6 +1775,8 @@ async function openProjectWorkspace(projectId) {
     renderProjectChat(conversation?.payload?.messages || [], projectId);
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
+    document.querySelector("#project-promote-pro").hidden = project.mode !== "quick";
+    document.querySelector("#project-promote-status").textContent = "";
     const badge = document.querySelector("#projects-summary-mode");
     badge.className = `project-badge is-${project.mode}`;
     badge.textContent = project.mode === "quick" ? "QUICK MODE" : "PRO MODE";
@@ -1859,6 +1862,31 @@ async function openProjectWorkspace(projectId) {
   }
 }
 
+async function promoteQuickProjectToPro() {
+  if (!activeWorkspaceProjectId) return;
+  const button = document.querySelector("#project-promote-pro");
+  const status = document.querySelector("#project-promote-status");
+  button.disabled = true;
+  status.textContent = translateText("Переводим Quick-проект в Pro…");
+  try {
+    const response = await fetch(`/api/projects/${activeWorkspaceProjectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "pro" }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось открыть проект в Pro.");
+    activeProjectId = activeWorkspaceProjectId;
+    await openProjectWorkspace(activeWorkspaceProjectId);
+    status.textContent = translateText("Проект открыт в Pro. Все фото, анализы и материалы сохранены.");
+    savedProjects = savedProjects.map((project) => project.id === activeWorkspaceProjectId ? payload.data : project);
+  } catch (error) {
+    status.textContent = error.message || "Не удалось открыть проект в Pro.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadProjects() {
   projectsList.replaceChildren(createElement("p", "projects-loading", "Загружаем проекты…"));
   try {
@@ -1934,6 +1962,7 @@ document.querySelector("#color-studio-add").addEventListener("click", () => {
 document.querySelector("#color-studio-save").addEventListener("click", saveColorPalette);
 document.querySelector("#typography-studio-save").addEventListener("click", saveTypographyStudio);
 document.querySelector("#project-chat-form").addEventListener("submit", submitProjectChat);
+document.querySelector("#project-promote-pro").addEventListener("click", promoteQuickProjectToPro);
 document.querySelector("#project-chat-image").addEventListener("change", (event) => {
   document.querySelector("#project-chat-file-name").textContent = event.target.files[0]?.name || "";
 });

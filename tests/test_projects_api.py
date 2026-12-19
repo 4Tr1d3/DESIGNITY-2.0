@@ -161,6 +161,29 @@ class ProjectsApiTests(unittest.TestCase):
 
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.get_json()["data"]["name"], "Финальный бриф")
+
+    def test_quick_project_can_be_promoted_to_pro_without_losing_materials(self):
+        project_id = self.client.post("/api/projects", json={
+            "name": "Общий проект", "mode": "quick", "description": "Оставить данные",
+        }).get_json()["data"]["id"]
+        uploaded = self.client.post(f"/api/projects/{project_id}/assets", data={
+            "kind": "object", "files": (io.BytesIO(self._png_bytes()), "object.png", "image/png"),
+        }, content_type="multipart/form-data")
+        asset_id = uploaded.get_json()["data"][0]["id"]
+        analysis = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "analysis", "payload": {"summary": "Сохранённый Quick-анализ"},
+        })
+        artifact_id = analysis.get_json()["data"]["id"]
+
+        promoted = self.client.patch(f"/api/projects/{project_id}", json={"mode": "pro"})
+        workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
+
+        self.assertEqual(promoted.status_code, 200)
+        self.assertEqual(workspace["project"]["mode"], "pro")
+        self.assertEqual(workspace["project"]["description"], "Оставить данные")
+        self.assertEqual([asset["id"] for asset in workspace["assets"]], [asset_id])
+        self.assertEqual([item["id"] for item in workspace["artifacts"]], [artifact_id])
+        self.assertEqual(workspace["artifacts"][0]["payload"]["summary"], "Сохранённый Quick-анализ")
         self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 200)
         self.assertEqual(self.client.get("/api/projects/missing").status_code, 404)
 

@@ -18,6 +18,18 @@ def _repository():
     return current_app.extensions["project_repository"]
 
 
+def _validate_palette(payload):
+    colors = payload.get("colors") if isinstance(payload, dict) else None
+    if not isinstance(colors, list) or len(colors) > 24:
+        return "Палитра должна содержать не более 24 цветов."
+    for color in colors:
+        if not isinstance(color, dict) or not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color.get("hex", ""))):
+            return "Каждый цвет должен содержать корректный HEX-код."
+        if len(str(color.get("name", ""))) > 80 or len(str(color.get("usage", ""))) > 240:
+            return "Название цвета или описание роли слишком длинное."
+    return None
+
+
 @projects_bp.get("/api/projects")
 def list_projects():
     try:
@@ -53,6 +65,19 @@ def update_project(project_id):
     if project is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
     return jsonify({"success": True, "data": project}), 200
+
+
+@projects_bp.delete("/api/projects/<project_id>")
+def delete_project(project_id):
+    stored_paths = _repository().remove_project(project_id)
+    if stored_paths is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads")).resolve()
+    for stored_path in stored_paths:
+        path = Path(stored_path).resolve()
+        if root in path.parents:
+            path.unlink(missing_ok=True)
+    return jsonify({"success": True}), 200
 
 
 @projects_bp.post("/api/projects/<project_id>/assets")
@@ -137,12 +162,17 @@ def save_project_artifact(project_id):
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
-    if kind == "moodboard":
+    if kind in {"moodboard", "palette"}:
         project = _repository().get(project_id)
         if project is None:
             return jsonify({"success": False, "error": "Проект не найден."}), 404
         if project.get("mode") != "pro":
-            return jsonify({"success": False, "error": "Moodboard доступен в Pro-проектах."}), 400
+            return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
+    if kind == "palette":
+        validation_error = _validate_palette(artifact_payload)
+        if validation_error:
+            return jsonify({"success": False, "error": validation_error}), 400
+    if kind == "moodboard":
         items = artifact_payload.get("items")
         if not isinstance(items, list) or len(items) > 100:
             return jsonify({"success": False, "error": "Moodboard должен содержать не более 100 карточек."}), 400
@@ -188,14 +218,29 @@ def save_project_artifact(project_id):
 
 
 @projects_bp.put("/api/projects/<project_id>/artifacts/<artifact_id>")
-def update_project_moodboard(project_id, artifact_id):
+def update_project_artifact(project_id, artifact_id):
     project = _repository().get(project_id)
     if project is None:
         return jsonify({"success": False, "error": "Проект не найден."}), 404
-    if project.get("mode") != "pro":
-        return jsonify({"success": False, "error": "Moodboard доступен в Pro-проектах."}), 400
     payload = request.get_json(silent=True) or {}
+    kind = payload.get("kind")
     board = payload.get("payload")
+    if kind not in {"moodboard", "palette"}:
+        return jsonify({"success": False, "error": "Можно обновить только Moodboard или Color Studio."}), 400
+    if project.get("mode") != "pro":
+        return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
+    if kind == "palette":
+        validation_error = _validate_palette(board)
+        if validation_error:
+            return jsonify({"success": False, "error": validation_error}), 400
+        saved = _repository().update_artifact(
+            project_id, artifact_id,
+            payload=json.dumps(board, ensure_ascii=False, separators=(",", ":")), kind=kind,
+        )
+        if saved is None:
+            return jsonify({"success": False, "error": "Палитра не найдена."}), 404
+        saved["payload"] = board
+        return jsonify({"success": True, "data": saved}), 200
     items = board.get("items") if isinstance(board, dict) else None
     if not isinstance(items, list) or len(items) > 100:
         return jsonify({"success": False, "error": "Moodboard должен содержать не более 100 карточек."}), 400
@@ -216,7 +261,7 @@ def update_project_moodboard(project_id, artifact_id):
             return jsonify({"success": False, "error": "Цвет карточки должен быть HEX-кодом."}), 400
         item["color"] = item.get("color", "#fff4e8")
     saved = _repository().update_artifact(
-        project_id, artifact_id, payload=json.dumps(board, ensure_ascii=False, separators=(",", ":"))
+        project_id, artifact_id, payload=json.dumps(board, ensure_ascii=False, separators=(",", ":")), kind=kind
     )
     if saved is None:
         return jsonify({"success": False, "error": "Доска не найдена."}), 404

@@ -121,6 +121,45 @@ class ProjectsApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 200)
         self.assertEqual(self.client.get("/api/projects/missing").status_code, 404)
 
+    def test_deletes_project_and_its_uploaded_files(self):
+        created = self.client.post("/api/projects", json={"name": "Удалить", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+        self.client.post(
+            f"/api/projects/{project_id}/assets",
+            data={"kind": "reference", "files": (io.BytesIO(b"ref"), "ref.png", "image/png")},
+            content_type="multipart/form-data",
+        )
+        files = [path for path in upload_root.rglob("*") if path.is_file()]
+
+        removed = self.client.delete(f"/api/projects/{project_id}")
+
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 404)
+        self.assertTrue(files)
+        self.assertFalse(any(path.exists() for path in files))
+
+    def test_saves_and_updates_pro_color_studio_palette(self):
+        created = self.client.post("/api/projects", json={"name": "Цвета", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+        saved = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "palette", "payload": {"colors": [{"name": "Тёплый", "hex": "#AABBCC", "usage": "Фон"}]},
+        })
+        artifact_id = saved.get_json()["data"]["id"]
+        updated = self.client.put(f"/api/projects/{project_id}/artifacts/{artifact_id}", json={
+            "kind": "palette", "payload": {"colors": [{"name": "Акцент", "hex": "#112233", "usage": "Кнопки"}]},
+        })
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.get_json()["data"]["payload"]["colors"][0]["hex"], "#112233")
+
+        quick = self.client.post("/api/projects", json={"name": "Quick", "mode": "quick"})
+        rejected = self.client.post(f"/api/projects/{quick.get_json()['data']['id']}/artifacts", json={
+            "kind": "palette", "payload": {"colors": []},
+        })
+        self.assertEqual(rejected.status_code, 400)
+
     def test_uploads_asset_and_persists_artifact_in_workspace(self):
         created = self.client.post("/api/projects", json={"name": "Тест", "mode": "quick"})
         project_id = created.get_json()["data"]["id"]
@@ -208,7 +247,7 @@ class ProjectsApiTests(unittest.TestCase):
         })
         artifact_id = board.get_json()["data"]["id"]
         changed = self.client.put(f"/api/projects/{project_id}/artifacts/{artifact_id}", json={
-            "payload": {"items": [{"type": "note", "text": "Тёплый акцент"}]},
+            "kind": "moodboard", "payload": {"items": [{"type": "note", "text": "Тёплый акцент"}]},
         })
         workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
 

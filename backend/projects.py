@@ -148,6 +148,20 @@ class ProjectRepository:
             ).fetchone()
         return self._serialize(row)
 
+    def remove_project(self, project_id: str) -> list[str] | None:
+        """Delete a project and return its uploaded file paths for filesystem cleanup."""
+        with self._connection() as connection:
+            row = connection.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+            if row is None:
+                return None
+            paths = [item["storage_path"] for item in connection.execute(
+                "SELECT storage_path FROM project_assets WHERE project_id = ?", (project_id,)
+            ).fetchall()]
+            connection.execute("DELETE FROM project_assets WHERE project_id = ?", (project_id,))
+            connection.execute("DELETE FROM project_artifacts WHERE project_id = ?", (project_id,))
+            connection.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+        return paths
+
     def update(self, project_id: str, payload: object) -> dict | None:
         data = self._clean_payload(payload, partial=True)
         fields = list(data)
@@ -215,11 +229,12 @@ class ProjectRepository:
             )
         return artifact
 
-    def update_artifact(self, project_id: str, artifact_id: str, *, payload: str) -> dict | None:
+    def update_artifact(self, project_id: str, artifact_id: str, *, payload: str,
+                        kind: str = "moodboard") -> dict | None:
         with self._connection() as connection:
             cursor = connection.execute(
-                "UPDATE project_artifacts SET payload = ? WHERE id = ? AND project_id = ? AND kind = 'moodboard'",
-                (payload, artifact_id, project_id),
+                "UPDATE project_artifacts SET payload = ? WHERE id = ? AND project_id = ? AND kind = ?",
+                (payload, artifact_id, project_id, kind),
             )
             if cursor.rowcount == 0:
                 return None

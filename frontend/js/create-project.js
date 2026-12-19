@@ -59,7 +59,8 @@ const UI_TRANSLATIONS = {
   "Требует уточнения": "Needs clarification", "Кратко о задаче": "Brief description", "Выбери режим": "Choose a mode", "НОВАЯ РАБОТА": "NEW PROJECT", "Очистить всё": "Clear all", "История пуста. Сгенерируйте первый дизайн-бриф, чтобы он появился здесь.": "History is empty. Create your first design brief to see it here.",
   "ВЫБОР ИИ": "AI PICK", "СИЛЬНЫЙ РЕФЕРЕНС": "TOP REFERENCE", "ВИЗУАЛЬНАЯ ВЫРАЗИТЕЛЬНОСТЬ": "VISUAL IMPACT", "Почему:": "Why:", "Опирается на референсы:": "Based on references:", "Рекомендуем вариант": "AI recommends option",
   "Сохранение в историю отключено в настройках.": "Saving to history is disabled in Settings.", "Проект создан.": "Project created.", "Без описания": "No description", "Описание пока не добавлено.": "No description added yet.", "Пространство идей": "Idea space", "Рабочее пространство": "Workspace",
-  "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board"
+  "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board",
+  "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette."
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -1245,6 +1246,65 @@ let selectedProjectMode = "all";
 let currentMoodboardProjectId = null;
 let currentMoodboardArtifactId = null;
 let currentMoodboardItems = [];
+let currentPaletteArtifactId = null;
+let currentPalette = [];
+
+function renderColorStudio() {
+  const list = document.querySelector("#color-studio-list");
+  list.replaceChildren();
+  currentPalette.forEach((item, index) => {
+    const row = createElement("article", "color-studio-row");
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.value = /^#[0-9a-f]{6}$/i.test(item.hex || "") ? item.hex : "#777777";
+    picker.setAttribute("aria-label", translateText("Цвет"));
+    picker.addEventListener("input", () => { item.hex = picker.value; });
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = 80;
+    name.value = item.name || "";
+    name.placeholder = translateText("Цвет без названия");
+    name.addEventListener("input", () => { item.name = name.value; });
+    const usage = document.createElement("input");
+    usage.type = "text";
+    usage.maxLength = 240;
+    usage.value = item.usage || "";
+    usage.placeholder = translateText("Применение цвета");
+    usage.addEventListener("input", () => { item.usage = usage.value; });
+    const remove = createElement("button", "color-studio-remove", "Удалить цвет");
+    remove.type = "button";
+    remove.addEventListener("click", () => { currentPalette.splice(index, 1); renderColorStudio(); });
+    row.append(picker, name, usage, createElement("code", "color-studio-hex", item.hex || "#777777"), remove);
+    picker.addEventListener("input", () => { row.querySelector(".color-studio-hex").textContent = picker.value; });
+    list.append(row);
+  });
+  if (!currentPalette.length) list.append(createElement("p", "workspace-muted", "Нет цветов для палитры. Добавь цвет вручную."));
+}
+
+async function saveColorPalette() {
+  const button = document.querySelector("#color-studio-save");
+  const status = document.querySelector("#color-studio-status");
+  button.disabled = true;
+  const isNew = !currentPaletteArtifactId;
+  const endpoint = isNew
+    ? `/api/projects/${currentMoodboardProjectId}/artifacts`
+    : `/api/projects/${currentMoodboardProjectId}/artifacts/${currentPaletteArtifactId}`;
+  try {
+    const response = await fetch(endpoint, {
+      method: isNew ? "POST" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "palette", payload: { colors: currentPalette } }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || "Не удалось сохранить палитру.");
+    currentPaletteArtifactId = result.data.id;
+    status.textContent = translateText("Палитра сохранена в проекте.");
+  } catch (error) {
+    status.textContent = error.message || translateText("Не удалось сохранить палитру.");
+  } finally {
+    button.disabled = false;
+  }
+}
 
 function renderMoodboard() {
   const canvas = document.querySelector("#moodboard-canvas");
@@ -1454,7 +1514,25 @@ function renderProjects() {
     const open = createElement("button", "project-open-button", "Открыть проект ↗");
     open.type = "button";
     open.addEventListener("click", () => openProjectWorkspace(project.id));
-    card.append(open);
+    const remove = createElement("button", "project-delete-button", "Удалить проект");
+    remove.type = "button";
+    remove.addEventListener("click", async () => {
+      if (!confirm(translateText("Удалить проект вместе со всеми файлами и материалами?"))) return;
+      remove.disabled = true;
+      try {
+        const response = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось удалить проект.");
+        savedProjects = savedProjects.filter((item) => item.id !== project.id);
+        renderProjects();
+      } catch (error) {
+        remove.disabled = false;
+        setFeedback(error.message || "Не удалось удалить проект.");
+      }
+    });
+    const actions = createElement("div", "project-card-actions");
+    actions.append(open, remove);
+    card.append(actions);
     projectsList.append(card);
   });
 }
@@ -1475,6 +1553,15 @@ async function openProjectWorkspace(projectId) {
     document.querySelector("#moodboard-open").hidden = project.mode !== "pro";
     document.querySelector("#moodboard-editor").hidden = true;
     document.querySelector("#moodboard-status").textContent = "";
+    const paletteArtifact = artifacts.find((artifact) => artifact.kind === "palette");
+    const analysisArtifact = artifacts.find((artifact) => artifact.kind === "analysis");
+    currentPaletteArtifactId = paletteArtifact?.id || null;
+    currentPalette = Array.isArray(paletteArtifact?.payload?.colors)
+      ? paletteArtifact.payload.colors
+      : (analysisArtifact?.payload?.color_palette || []).map((item) => ({ name: item.color || "", hex: item.hex || "#777777", usage: item.usage || "" }));
+    document.querySelector("#color-studio").hidden = project.mode !== "pro";
+    document.querySelector("#color-studio-status").textContent = "";
+    renderColorStudio();
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
     const badge = document.querySelector("#projects-summary-mode");
@@ -1629,6 +1716,12 @@ document.querySelector("#moodboard-add-note").addEventListener("click", () => {
   renderMoodboard();
 });
 document.querySelector("#moodboard-save").addEventListener("click", saveMoodboard);
+document.querySelector("#color-studio-add").addEventListener("click", () => {
+  if (currentPalette.length >= 24) return;
+  currentPalette.push({ name: "", hex: "#777777", usage: "" });
+  renderColorStudio();
+});
+document.querySelector("#color-studio-save").addEventListener("click", saveColorPalette);
 document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());

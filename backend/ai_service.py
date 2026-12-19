@@ -20,11 +20,11 @@ logger = logging.getLogger(__name__)
 MIN_IMAGES = 2
 MAX_IMAGES = 10
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_IMAGE_SIDE = 1280
+MAX_IMAGE_SIDE = 1600
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
-ANALYSIS_BATCH_SIZE = 4
-IMAGE_ANALYSIS_NUM_PREDICT = 3200
-MERGE_NUM_PREDICT = 1600
+ANALYSIS_BATCH_SIZE = 3
+IMAGE_ANALYSIS_NUM_PREDICT = 5500
+MERGE_NUM_PREDICT = 2800
 
 
 class ReferenceAnalysisError(Exception):
@@ -122,7 +122,7 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
             image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
 
         output = BytesIO()
-        image.save(output, format="JPEG", quality=84)
+        image.save(output, format="JPEG", quality=88, optimize=True)
         return output.getvalue(), dominant_colors
 
     except ReferenceAnalysisError:

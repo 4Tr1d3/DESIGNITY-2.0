@@ -185,6 +185,21 @@ class ProjectRepository:
             )
         return asset
 
+    def remove_asset(self, project_id: str, asset_id: str) -> str | None:
+        """Remove a project asset and return its stored path when it existed."""
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT storage_path FROM project_assets WHERE id = ? AND project_id = ?",
+                (asset_id, project_id),
+            ).fetchone()
+            if row is None:
+                return None
+            connection.execute(
+                "DELETE FROM project_assets WHERE id = ? AND project_id = ?",
+                (asset_id, project_id),
+            )
+        return row["storage_path"]
+
     def add_artifact(self, project_id: str, *, kind: str, payload: str) -> dict | None:
         artifact = {
             "id": str(uuid.uuid4()), "project_id": project_id, "kind": kind,

@@ -26,7 +26,7 @@ const UI_TRANSLATIONS = {
   "Язык": "Language", "Язык интерфейса и ответов ИИ.": "Language for the interface and AI responses.", "Русский": "Russian", "Режим по умолчанию": "Default mode", "Открывать выбранный режим при создании нового проекта.": "Use this mode when creating a new project.", "Предпочтительный режим": "Preferred mode",
   "История генераций": "Generation history", "Добавлять созданные брифы в общий список истории.": "Add created briefs to the shared history list.", "Сохранять брифы в истории": "Save briefs to history", "Настройки сохраняются автоматически в этом браузере.": "Settings are saved automatically in this browser.",
   "Анализ референсов": "Reference analysis", "Общее между референсами": "Common across references", "Различия": "Differences", "Цветовая палитра": "Color palette", "Выбери характеристики для своего проекта": "Choose characteristics for your project", "Отметь идеи, которые хочешь перенести в итоговую концепцию.": "Select ideas to include in the final concept.", "Сформировать дизайн-бриф": "Create design brief", "Визуальный бриф проекта": "Project design brief", "Редактировать текст брифа": "Edit brief text", "Вернуться к характеристикам": "Back to characteristics",
-  "МОИ ПРОЕКТЫ": "MY PROJECTS", "Файлы проекта": "Project files", "Материалы": "Materials", "К списку проектов": "Back to projects", "Открыть проект ↗": "Open project ↗", "Посмотреть результаты анализа": "View analysis results", "Загружаем проекты…": "Loading projects…", "Файлов пока нет.": "No files yet.", "Материал сохранён.": "Material saved.",
+  "МОИ ПРОЕКТЫ": "MY PROJECTS", "Файлы проекта": "Project files", "Библиотека референсов": "Reference library", "Изображения, загруженные в этот проект. Ссылки на источники хранятся в материалах.": "Images uploaded to this project. Source links are stored in Materials.", "Референсов пока нет.": "No references yet.", "Материалы": "Materials", "К списку проектов": "Back to projects", "Открыть проект ↗": "Open project ↗", "Посмотреть результаты анализа": "View analysis results", "Загружаем проекты…": "Loading projects…", "Файлов пока нет.": "No files yet.", "Материал сохранён.": "Material saved.", "Удалить референс": "Remove reference", "Референс удалён.": "Reference removed.",
   "Визуальное направление": "Visual direction", "Композиция": "Composition", "Стиль и настроение": "Style and mood", "Рекомендуемые визуальные приёмы": "Recommended visual techniques", "Ключевые элементы": "Key elements", "Рекомендации к реализации": "Implementation recommendations", "Целевая аудитория": "Target audience",
   "Удалить": "Remove", "Сохранить": "Save", "Отмена": "Cancel", "Закрыть": "Close", "Создать": "Create", "Источники": "Sources",
   "Навигация": "Navigation", "Фильтр по режиму": "Filter by mode", "Режим создания проекта": "Project creation mode",
@@ -1386,13 +1386,37 @@ async function openProjectWorkspace(projectId) {
     badge.textContent = project.mode === "quick" ? "QUICK MODE" : "PRO MODE";
     const assetList = document.querySelector("#workspace-assets");
     assetList.replaceChildren();
-    if (!assets.length) assetList.append(createElement("p", "workspace-muted", "Файлов пока нет."));
-    assets.forEach((asset) => {
-      const link = createElement("a", "workspace-item", `${asset.kind === "object" ? "Объект" : "Референс"}: ${asset.filename}`);
-      link.href = `/api/projects/${projectId}/assets/${asset.id}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      assetList.append(link);
+    const references = assets.filter((asset) => asset.kind === "reference");
+    if (!references.length) assetList.append(createElement("p", "workspace-muted", "Референсов пока нет."));
+    references.forEach((asset) => {
+      const card = createElement("article", "reference-library-card");
+      const preview = document.createElement("img");
+      preview.src = `/api/projects/${projectId}/assets/${asset.id}?inline=1`;
+      preview.alt = asset.filename;
+      preview.loading = "lazy";
+      const footer = createElement("div", "reference-library-footer");
+      const download = createElement("a", "workspace-item", asset.filename);
+      download.href = `/api/projects/${projectId}/assets/${asset.id}`;
+      download.setAttribute("download", asset.filename);
+      const remove = createElement("button", "reference-remove-button", "Удалить референс");
+      remove.type = "button";
+      remove.addEventListener("click", async () => {
+        if (!confirm(`${translateText("Удалить референс")}: ${asset.filename}?`)) return;
+        remove.disabled = true;
+        try {
+          const deletion = await fetch(`/api/projects/${projectId}/assets/${asset.id}`, { method: "DELETE" });
+          const result = await deletion.json();
+          if (!deletion.ok || !result.success) throw new Error(result.error || "Не удалось удалить референс.");
+          card.remove();
+          if (!assetList.querySelector(".reference-library-card")) assetList.append(createElement("p", "workspace-muted", "Референсов пока нет."));
+        } catch (error) {
+          remove.disabled = false;
+          setFeedback(error.message || "Не удалось удалить референс.");
+        }
+      });
+      footer.append(download, remove);
+      card.append(preview, footer);
+      assetList.append(card);
     });
     const artifactList = document.querySelector("#workspace-artifacts");
     artifactList.replaceChildren();

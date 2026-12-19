@@ -68,9 +68,10 @@ def upload_project_assets(project_id):
 
     root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads"))
     stored = []
+    allowed_types = {"image/jpeg", "image/png", "image/webp"}
     for item in files:
-        if not item.mimetype.startswith("image/"):
-            return jsonify({"success": False, "error": "Разрешены только изображения."}), 400
+        if item.mimetype not in allowed_types:
+            return jsonify({"success": False, "error": "Разрешены только изображения JPG, PNG и WEBP."}), 400
         content = item.read()
         if not content or len(content) > 10 * 1024 * 1024:
             return jsonify({"success": False, "error": "Изображение пустое или превышает 10 МБ."}), 400
@@ -107,7 +108,23 @@ def get_project_asset(project_id, asset_id):
     root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads")).resolve()
     if root not in path.parents or not path.is_file():
         return jsonify({"success": False, "error": "Файл не найден."}), 404
-    return send_file(path, mimetype=row["content_type"], as_attachment=True, download_name=row["filename"])
+    inline = request.args.get("inline") == "1"
+    return send_file(path, mimetype=row["content_type"], as_attachment=not inline, download_name=row["filename"])
+
+
+@projects_bp.delete("/api/projects/<project_id>/assets/<asset_id>")
+def delete_project_asset(project_id, asset_id):
+    project = _repository().get(project_id)
+    if project is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    stored_path = _repository().remove_asset(project_id, asset_id)
+    if stored_path is None:
+        return jsonify({"success": False, "error": "Файл не найден."}), 404
+    path = Path(stored_path).resolve()
+    root = Path(current_app.config.get("PROJECT_UPLOAD_DIR", "data/uploads")).resolve()
+    if root in path.parents:
+        path.unlink(missing_ok=True)
+    return jsonify({"success": True}), 200
 
 
 @projects_bp.post("/api/projects/<project_id>/artifacts")

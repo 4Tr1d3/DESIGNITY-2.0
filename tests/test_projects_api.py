@@ -146,6 +146,29 @@ class ProjectsApiTests(unittest.TestCase):
         self.assertEqual(workspace["assets"][0]["filename"], "room.png")
         self.assertEqual(workspace["artifacts"][0]["payload"]["summary"], "Светлая палитра")
 
+    def test_reference_image_can_be_previewed_and_removed_from_library(self):
+        created = self.client.post("/api/projects", json={"name": "Moodboard", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+        upload_root = Path(self.temp_dir.name) / "uploads"
+        example_app.app.config["PROJECT_UPLOAD_DIR"] = str(upload_root)
+        uploaded = self.client.post(
+            f"/api/projects/{project_id}/assets",
+            data={"kind": "reference", "files": (io.BytesIO(b"image-data"), "ref.png", "image/png")},
+            content_type="multipart/form-data",
+        )
+        asset_id = uploaded.get_json()["data"][0]["id"]
+
+        preview = self.client.get(f"/api/projects/{project_id}/assets/{asset_id}?inline=1")
+        preview.close()
+        removed = self.client.delete(f"/api/projects/{project_id}/assets/{asset_id}")
+        missing = self.client.get(f"/api/projects/{project_id}/assets/{asset_id}?inline=1")
+
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn("inline", preview.headers.get("Content-Disposition", ""))
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(missing.status_code, 404)
+        self.assertFalse([path for path in upload_root.rglob("*") if path.is_file()])
+
     def test_saves_only_http_reference_links(self):
         created = self.client.post("/api/projects", json={"name": "Портфолио", "mode": "pro"})
         project_id = created.get_json()["data"]["id"]

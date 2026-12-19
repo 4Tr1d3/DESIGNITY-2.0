@@ -1182,6 +1182,14 @@ textarea:focus-visible {
 .workspace-source-link { display: block; margin-top: 7px; color: #ffd1c2; font-size: 13px; overflow-wrap: anywhere; }
 .workspace-view-button { margin-top: 10px; padding: 9px 13px; border: 1px solid #8e5039; border-radius: 9px; background: #261b17; color: #ffd1c2; font: 700 12px var(--font); cursor: pointer; }
 .workspace-view-button:hover { border-color: var(--orange); color: var(--orange); }
+.reference-library-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); align-content: start; }
+.reference-library-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #1b1917; }
+.reference-library-card > img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #24211e; }
+.reference-library-footer { display: grid; gap: 7px; padding: 8px; }
+.reference-library-footer .workspace-item { padding: 3px 2px; background: transparent; }
+.reference-remove-button { min-height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font: 600 11px var(--font); cursor: pointer; }
+.reference-remove-button:hover { border-color: #bf634c; color: #e17a63; }
+.reference-remove-button:disabled { opacity: .6; cursor: wait; }
 .analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
 .settings-section { position: relative; z-index: 2; min-height: calc(100vh - 150px); }
 .settings-section[hidden] { display: none; }
@@ -1260,6 +1268,9 @@ html[data-theme="light"] .quick-direction,
 html[data-theme="light"] .brief-visual-panel,
 html[data-theme="light"] .characteristic-option,
 html[data-theme="light"] .workspace-item { background: #f7f3ef; color: #28221e; }
+html[data-theme="light"] .reference-library-card { background: #fffdfa; }
+html[data-theme="light"] .reference-library-footer .workspace-item { background: transparent; }
+html[data-theme="light"] .reference-remove-button { color: #65584f; }
 html[data-theme="light"] .quick-change { background: #f1ece7; }
 html[data-theme="light"] .pro-reference-links textarea { background: #fff; color: #211d1a; border-color: #d3cbc3; }
 html[data-theme="light"] .quick-context-fields label { color: #514840; }

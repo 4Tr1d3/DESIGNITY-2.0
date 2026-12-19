@@ -25,6 +25,7 @@ class OllamaSetupConfigTests(unittest.TestCase):
         compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
         self.assertIn("./Modelfile:/Modelfile:ro", compose)
         self.assertIn('entrypoint: ["/bin/sh", "-c"]', compose)
+        self.assertIn("command:\n      - |", compose)
         self.assertIn("ollama show qwen3-vl:4b", compose)
         self.assertIn("ollama pull qwen3-vl:4b", compose)
         self.assertIn("ollama show qwen3-vl:4b-instruct", compose)

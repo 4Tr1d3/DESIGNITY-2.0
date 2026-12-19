@@ -30,13 +30,15 @@ services:
       - ollama_data:/root/.ollama
       - ./Modelfile:/Modelfile:ro
     entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      if ! ollama show qwen3-vl:4b >/dev/null 2>&1; then
-        ollama pull qwen3-vl:4b || exit $?;
-      fi;
-      if ! ollama show qwen3-vl:4b-instruct >/dev/null 2>&1; then
-        ollama create qwen3-vl:4b-instruct -f /Modelfile;
-      fi
+    command:
+      - |
+        set -e
+        if ! ollama show qwen3-vl:4b >/dev/null 2>&1; then
+          ollama pull qwen3-vl:4b
+        fi
+        if ! ollama show qwen3-vl:4b-instruct >/dev/null 2>&1; then
+          ollama create qwen3-vl:4b-instruct -f /Modelfile
+        fi
     restart: "no"
 
   designity:

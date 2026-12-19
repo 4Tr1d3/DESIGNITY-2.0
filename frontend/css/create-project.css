@@ -1190,6 +1190,24 @@ textarea:focus-visible {
 .reference-remove-button { min-height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font: 600 11px var(--font); cursor: pointer; }
 .reference-remove-button:hover { border-color: #bf634c; color: #e17a63; }
 .reference-remove-button:disabled { opacity: .6; cursor: wait; }
+.moodboard-editor { margin: 24px 0; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: rgba(25,23,21,.94); }
+.moodboard-editor[hidden] { display: none; }
+.moodboard-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 18px; }
+.moodboard-toolbar h3 { margin: 0 0 6px; }
+.moodboard-toolbar p { margin: 0; }
+.moodboard-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.moodboard-actions button { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 20px; background: #30251f; color: var(--foreground); font: 700 12px var(--font); cursor: pointer; }
+.moodboard-actions #moodboard-save { border-color: var(--orange); background: var(--orange); color: #171310; }
+.moodboard-actions button:disabled { opacity: .65; cursor: wait; }
+.moodboard-canvas { display: grid; grid-template-columns: repeat(auto-fill,minmax(190px,1fr)); gap: 15px; min-height: 170px; padding: 16px; border: 1px dashed var(--line); border-radius: 14px; background-color: #121110; background-image: radial-gradient(#494039 1px,transparent 1px); background-size: 18px 18px; }
+.moodboard-card { align-self: start; overflow: hidden; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-color,#fff4e8); color: #28221e; cursor: grab; box-shadow: 0 8px 22px #0003; }
+.moodboard-card:active { cursor: grabbing; }
+.moodboard-card > img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 7px; object-fit: cover; background: #ddd; }
+.moodboard-filename { margin: 8px 0 3px; overflow-wrap: anywhere; font-size: 12px; }
+.moodboard-card textarea { display: block; width: 100%; min-height: 140px; resize: vertical; border: 0; outline: 0; background: transparent; color: #28221e; font: 14px/1.5 var(--font); }
+.moodboard-card input[type="color"] { width: 34px; height: 26px; padding: 1px; border: 1px solid #786d63; border-radius: 6px; background: transparent; cursor: pointer; }
+.moodboard-remove { display: block; margin: 8px 0 0 auto; padding: 5px 8px; border: 1px solid #8b796b; border-radius: 7px; background: #ffffff80; color: #514840; font: 600 10px var(--font); cursor: pointer; }
+.moodboard-status { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
 .settings-section { position: relative; z-index: 2; min-height: calc(100vh - 150px); }
 .settings-section[hidden] { display: none; }
@@ -1271,6 +1289,9 @@ html[data-theme="light"] .workspace-item { background: #f7f3ef; color: #28221e; 
 html[data-theme="light"] .reference-library-card { background: #fffdfa; }
 html[data-theme="light"] .reference-library-footer .workspace-item { background: transparent; }
 html[data-theme="light"] .reference-remove-button { color: #65584f; }
+html[data-theme="light"] .moodboard-editor { background: rgba(255,253,250,.96); }
+html[data-theme="light"] .moodboard-actions button { background: #f7f3ef; color: #28221e; }
+html[data-theme="light"] .moodboard-canvas { background-color: #f2ede7; background-image: radial-gradient(#c9beb4 1px,transparent 1px); }
 html[data-theme="light"] .quick-change { background: #f1ece7; }
 html[data-theme="light"] .pro-reference-links textarea { background: #fff; color: #211d1a; border-color: #d3cbc3; }
 html[data-theme="light"] .quick-context-fields label { color: #514840; }
@@ -1313,6 +1334,8 @@ html[data-theme="light"] .project-cancel-button { color: #332d28; }
 .project-cancel-button { min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: 26px; background: transparent; color: var(--foreground); font: 700 13px var(--font); cursor: pointer; }
 
 @media (max-width: 600px) {
+  .moodboard-toolbar { align-items: flex-start; flex-direction: column; }
+  .moodboard-canvas { grid-template-columns: repeat(auto-fill,minmax(145px,1fr)); padding: 10px; }
   .settings-grid { grid-template-columns: 1fr; }
   .settings-card { padding: 19px; }
   .brief-visual-grid { grid-template-columns: 1fr; }

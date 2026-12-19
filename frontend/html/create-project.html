@@ -82,6 +82,12 @@
           <section><h3>Библиотека референсов</h3><p class="workspace-muted">Изображения, загруженные в этот проект. Ссылки на источники хранятся в материалах.</p><div id="workspace-assets" class="workspace-items reference-library-grid"></div></section>
           <section><h3>Материалы</h3><div id="workspace-artifacts" class="workspace-items"></div></section>
         </div>
+        <section class="moodboard-editor" id="moodboard-editor" hidden>
+          <div class="moodboard-toolbar"><div><h3>Moodboard</h3><p class="workspace-muted">Перетащи карточки, добавляй заметки и собирай визуальное направление.</p></div><div class="moodboard-actions"><button id="moodboard-add-note" type="button">Добавить заметку</button><button id="moodboard-save" type="button">Сохранить доску</button></div></div>
+          <div class="moodboard-canvas" id="moodboard-canvas" aria-live="polite"></div>
+          <p class="moodboard-status" id="moodboard-status" role="status" aria-live="polite"></p>
+        </section>
+        <button id="moodboard-open" class="projects-new-button" type="button" hidden>Открыть Moodboard</button>
         <button id="projects-back-button" class="projects-new-button" type="button">К списку проектов</button>
       </div>
       <div class="projects-toolbar">

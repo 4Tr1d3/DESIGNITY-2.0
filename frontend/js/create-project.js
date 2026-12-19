@@ -58,7 +58,8 @@ const UI_TRANSLATIONS = {
   "Выбрано изображений:": "Images selected:", "ДОБАВЛЕННЫЕ РЕФЕРЕНСЫ": "ADDED REFERENCES", "Восстановить": "Restore", "Восстановить генерацию от": "Restore generation from", "Удалить запись от": "Delete entry from", "Удалить изображение": "Remove image",
   "Требует уточнения": "Needs clarification", "Кратко о задаче": "Brief description", "Выбери режим": "Choose a mode", "НОВАЯ РАБОТА": "NEW PROJECT", "Очистить всё": "Clear all", "История пуста. Сгенерируйте первый дизайн-бриф, чтобы он появился здесь.": "History is empty. Create your first design brief to see it here.",
   "ВЫБОР ИИ": "AI PICK", "СИЛЬНЫЙ РЕФЕРЕНС": "TOP REFERENCE", "ВИЗУАЛЬНАЯ ВЫРАЗИТЕЛЬНОСТЬ": "VISUAL IMPACT", "Почему:": "Why:", "Опирается на референсы:": "Based on references:", "Рекомендуем вариант": "AI recommends option",
-  "Сохранение в историю отключено в настройках.": "Saving to history is disabled in Settings.", "Проект создан.": "Project created.", "Без описания": "No description", "Описание пока не добавлено.": "No description added yet.", "Пространство идей": "Idea space", "Рабочее пространство": "Workspace"
+  "Сохранение в историю отключено в настройках.": "Saving to history is disabled in Settings.", "Проект создан.": "Project created.", "Без описания": "No description", "Описание пока не добавлено.": "No description added yet.", "Пространство идей": "Idea space", "Рабочее пространство": "Workspace",
+  "Moodboard": "Moodboard", "Перетащи карточки, добавляй заметки и собирай визуальное направление.": "Drag cards, add notes, and shape the visual direction.", "Добавить заметку": "Add note", "Сохранить доску": "Save board", "Открыть Moodboard": "Open Moodboard", "Убрать с доски": "Remove from board", "Запиши идею или наблюдение…": "Write an idea or observation…", "Текст заметки": "Note text", "Цвет заметки": "Note color", "Добавь референсы в проект или создай первую заметку.": "Add project references or create your first note.", "Сохраняем доску…": "Saving board…", "Доска сохранена в проекте.": "Board saved to project.", "Не удалось сохранить доску.": "Could not save board.", "Доска": "Board"
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -1241,6 +1242,91 @@ const projectsSummary = document.querySelector("#projects-summary");
 let historyEntries = [];
 let savedProjects = [];
 let selectedProjectMode = "all";
+let currentMoodboardProjectId = null;
+let currentMoodboardArtifactId = null;
+let currentMoodboardItems = [];
+
+function renderMoodboard() {
+  const canvas = document.querySelector("#moodboard-canvas");
+  canvas.replaceChildren();
+  currentMoodboardItems.forEach((item, index) => {
+    const card = createElement("article", `moodboard-card${item.type === "note" ? " moodboard-note" : ""}`);
+    card.draggable = true;
+    card.style.setProperty("--card-color", item.color || "#fff4e8");
+    card.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("text/plain", String(index));
+      event.dataTransfer.effectAllowed = "move";
+    });
+    card.addEventListener("dragover", (event) => { event.preventDefault(); });
+    card.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const sourceIndex = Number(event.dataTransfer.getData("text/plain"));
+      if (!Number.isInteger(sourceIndex) || sourceIndex === index) return;
+      const [moved] = currentMoodboardItems.splice(sourceIndex, 1);
+      currentMoodboardItems.splice(index, 0, moved);
+      renderMoodboard();
+    });
+    if (item.type === "reference") {
+      const asset = currentMoodboardAssets.find((entry) => entry.id === item.asset_id);
+      if (!asset) return;
+      const image = document.createElement("img");
+      image.src = `/api/projects/${currentMoodboardProjectId}/assets/${asset.id}?inline=1`;
+      image.alt = asset.filename;
+      card.append(image, createElement("p", "moodboard-filename", asset.filename));
+    } else {
+      const note = document.createElement("textarea");
+      note.maxLength = 1000;
+      note.value = item.text || "";
+      note.placeholder = translateText("Запиши идею или наблюдение…");
+      note.setAttribute("aria-label", translateText("Текст заметки"));
+      note.addEventListener("input", () => { item.text = note.value; });
+      card.append(note);
+      const color = document.createElement("input");
+      color.type = "color";
+      color.value = /^#[0-9a-f]{6}$/i.test(item.color || "") ? item.color : "#fff4e8";
+      color.setAttribute("aria-label", translateText("Цвет заметки"));
+      color.addEventListener("input", () => { item.color = color.value; card.style.setProperty("--card-color", color.value); });
+      card.append(color);
+    }
+    const remove = createElement("button", "moodboard-remove", "Убрать с доски");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      currentMoodboardItems.splice(index, 1);
+      renderMoodboard();
+    });
+    card.append(remove);
+    canvas.append(card);
+  });
+  if (!canvas.children.length) canvas.append(createElement("p", "workspace-muted", "Добавь референсы в проект или создай первую заметку."));
+}
+
+let currentMoodboardAssets = [];
+
+async function saveMoodboard() {
+  const saveButton = document.querySelector("#moodboard-save");
+  const status = document.querySelector("#moodboard-status");
+  saveButton.disabled = true;
+  status.textContent = translateText("Сохраняем доску…");
+  try {
+    const isNew = !currentMoodboardArtifactId;
+    const endpoint = isNew
+      ? `/api/projects/${currentMoodboardProjectId}/artifacts`
+      : `/api/projects/${currentMoodboardProjectId}/artifacts/${currentMoodboardArtifactId}`;
+    const response = await fetch(endpoint, {
+      method: isNew ? "POST" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "moodboard", payload: { items: currentMoodboardItems } }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || "Не удалось сохранить доску.");
+    currentMoodboardArtifactId = result.data.id;
+    status.textContent = translateText("Доска сохранена в проекте.");
+  } catch (error) {
+    status.textContent = error.message || translateText("Не удалось сохранить доску.");
+  } finally {
+    saveButton.disabled = false;
+  }
+}
 
 function setActiveNavigation(activeLink) {
   [navCreateLink, navHistoryLink, navProjectsLink, navSettingsLink].forEach((link) => {
@@ -1379,6 +1465,16 @@ async function openProjectWorkspace(projectId) {
     const payload = await response.json();
     if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось открыть проект.");
     const { project, assets, artifacts } = payload.data;
+    currentMoodboardProjectId = projectId;
+    currentMoodboardAssets = assets.filter((asset) => asset.kind === "reference");
+    const moodboardArtifact = artifacts.find((artifact) => artifact.kind === "moodboard");
+    currentMoodboardArtifactId = moodboardArtifact?.id || null;
+    currentMoodboardItems = Array.isArray(moodboardArtifact?.payload?.items)
+      ? moodboardArtifact.payload.items.filter((item) => item.type === "note" || currentMoodboardAssets.some((asset) => asset.id === item.asset_id))
+      : currentMoodboardAssets.map((asset) => ({ type: "reference", asset_id: asset.id, color: "#fff4e8" }));
+    document.querySelector("#moodboard-open").hidden = project.mode !== "pro";
+    document.querySelector("#moodboard-editor").hidden = true;
+    document.querySelector("#moodboard-status").textContent = "";
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
     const badge = document.querySelector("#projects-summary-mode");
@@ -1523,6 +1619,16 @@ async function createProject(event) {
 navProjectsLink.addEventListener("click", (event) => { event.preventDefault(); showProjectsView(); });
 navSettingsLink.addEventListener("click", (event) => { event.preventDefault(); showSettingsView(); });
 document.querySelector("#projects-back-button").addEventListener("click", renderProjects);
+document.querySelector("#moodboard-open").addEventListener("click", () => {
+  document.querySelector("#moodboard-editor").hidden = false;
+  document.querySelector("#moodboard-open").hidden = true;
+  renderMoodboard();
+});
+document.querySelector("#moodboard-add-note").addEventListener("click", () => {
+  currentMoodboardItems.push({ type: "note", text: "", color: "#fff4e8" });
+  renderMoodboard();
+});
+document.querySelector("#moodboard-save").addEventListener("click", saveMoodboard);
 document.querySelector("#new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#empty-new-project-button").addEventListener("click", openProjectDialog);
 document.querySelector("#close-project-dialog").addEventListener("click", () => projectDialog.close());

@@ -215,6 +215,20 @@ class ProjectRepository:
             )
         return artifact
 
+    def update_artifact(self, project_id: str, artifact_id: str, *, payload: str) -> dict | None:
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "UPDATE project_artifacts SET payload = ? WHERE id = ? AND project_id = ? AND kind = 'moodboard'",
+                (payload, artifact_id, project_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT id, project_id, kind, payload, created_at FROM project_artifacts WHERE id = ?",
+                (artifact_id,),
+            ).fetchone()
+        return dict(row)
+
     def get_workspace(self, project_id: str) -> dict | None:
         with self._connection() as connection:
             project = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()

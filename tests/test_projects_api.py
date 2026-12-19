@@ -190,3 +190,34 @@ class ProjectsApiTests(unittest.TestCase):
             "kind": "reference_link", "payload": {"url": "https://pinterest.com/example"},
         })
         self.assertEqual(quick_link.status_code, 400)
+
+    def test_saves_and_updates_pro_moodboard(self):
+        created = self.client.post("/api/projects", json={"name": "Board", "mode": "pro"})
+        project_id = created.get_json()["data"]["id"]
+        uploaded = self.client.post(
+            f"/api/projects/{project_id}/assets",
+            data={"kind": "reference", "files": (io.BytesIO(b"ref"), "ref.png", "image/png")},
+            content_type="multipart/form-data",
+        )
+        asset_id = uploaded.get_json()["data"][0]["id"]
+        board = self.client.post(f"/api/projects/{project_id}/artifacts", json={
+            "kind": "moodboard", "payload": {"items": [
+                {"type": "reference", "asset_id": asset_id},
+                {"type": "note", "text": "Главный акцент", "color": "#fff4e8"},
+            ]},
+        })
+        artifact_id = board.get_json()["data"]["id"]
+        changed = self.client.put(f"/api/projects/{project_id}/artifacts/{artifact_id}", json={
+            "payload": {"items": [{"type": "note", "text": "Тёплый акцент"}]},
+        })
+        workspace = self.client.get(f"/api/projects/{project_id}").get_json()["data"]
+
+        self.assertEqual(board.status_code, 201)
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(workspace["artifacts"][0]["payload"]["items"][0]["text"], "Тёплый акцент")
+
+        quick = self.client.post("/api/projects", json={"name": "Quick", "mode": "quick"})
+        rejected = self.client.post(f"/api/projects/{quick.get_json()['data']['id']}/artifacts", json={
+            "kind": "moodboard", "payload": {"items": []},
+        })
+        self.assertEqual(rejected.status_code, 400)

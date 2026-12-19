@@ -1,6 +1,7 @@
 """HTTP boundary for the shared project system."""
 
 import json
+import re
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -136,6 +137,30 @@ def save_project_artifact(project_id):
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
+    if kind == "moodboard":
+        project = _repository().get(project_id)
+        if project is None:
+            return jsonify({"success": False, "error": "Проект не найден."}), 404
+        if project.get("mode") != "pro":
+            return jsonify({"success": False, "error": "Moodboard доступен в Pro-проектах."}), 400
+        items = artifact_payload.get("items")
+        if not isinstance(items, list) or len(items) > 100:
+            return jsonify({"success": False, "error": "Moodboard должен содержать не более 100 карточек."}), 400
+        with _repository()._connection() as connection:
+            valid_assets = {row["id"] for row in connection.execute(
+                "SELECT id FROM project_assets WHERE project_id = ? AND kind = 'reference'", (project_id,)
+            ).fetchall()}
+        for item in items:
+            if not isinstance(item, dict) or item.get("type") not in {"reference", "note"}:
+                return jsonify({"success": False, "error": "Недопустимый элемент Moodboard."}), 400
+            if item["type"] == "reference" and item.get("asset_id") not in valid_assets:
+                return jsonify({"success": False, "error": "Референс не принадлежит этому проекту."}), 400
+            if item["type"] == "note" and not isinstance(item.get("text"), str):
+                return jsonify({"success": False, "error": "Заметка должна быть текстом."}), 400
+            if item["type"] == "note":
+                item["text"] = item["text"][:1000]
+            if not isinstance(item.get("color", "#fff4e8"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item.get("color", "#fff4e8")):
+                return jsonify({"success": False, "error": "Цвет карточки должен быть HEX-кодом."}), 400
     if kind == "reference_link":
         project = _repository().get(project_id)
         if project is None:
@@ -160,3 +185,40 @@ def save_project_artifact(project_id):
         return jsonify({"success": False, "error": "Проект не найден."}), 404
     artifact["payload"] = artifact_payload
     return jsonify({"success": True, "data": artifact}), 201
+
+
+@projects_bp.put("/api/projects/<project_id>/artifacts/<artifact_id>")
+def update_project_moodboard(project_id, artifact_id):
+    project = _repository().get(project_id)
+    if project is None:
+        return jsonify({"success": False, "error": "Проект не найден."}), 404
+    if project.get("mode") != "pro":
+        return jsonify({"success": False, "error": "Moodboard доступен в Pro-проектах."}), 400
+    payload = request.get_json(silent=True) or {}
+    board = payload.get("payload")
+    items = board.get("items") if isinstance(board, dict) else None
+    if not isinstance(items, list) or len(items) > 100:
+        return jsonify({"success": False, "error": "Moodboard должен содержать не более 100 карточек."}), 400
+    with _repository()._connection() as connection:
+        valid_assets = {row["id"] for row in connection.execute(
+            "SELECT id FROM project_assets WHERE project_id = ? AND kind = 'reference'", (project_id,)
+        ).fetchall()}
+    for item in items:
+        if not isinstance(item, dict) or item.get("type") not in {"reference", "note"}:
+            return jsonify({"success": False, "error": "Недопустимый элемент Moodboard."}), 400
+        if item["type"] == "reference" and item.get("asset_id") not in valid_assets:
+            return jsonify({"success": False, "error": "Референс не принадлежит этому проекту."}), 400
+        if item["type"] == "note" and not isinstance(item.get("text"), str):
+            return jsonify({"success": False, "error": "Заметка должна быть текстом."}), 400
+        if item["type"] == "note":
+            item["text"] = item["text"][:1000]
+        if not isinstance(item.get("color", "#fff4e8"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item.get("color", "#fff4e8")):
+            return jsonify({"success": False, "error": "Цвет карточки должен быть HEX-кодом."}), 400
+        item["color"] = item.get("color", "#fff4e8")
+    saved = _repository().update_artifact(
+        project_id, artifact_id, payload=json.dumps(board, ensure_ascii=False, separators=(",", ":"))
+    )
+    if saved is None:
+        return jsonify({"success": False, "error": "Доска не найдена."}), 404
+    saved["payload"] = board
+    return jsonify({"success": True, "data": saved}), 200

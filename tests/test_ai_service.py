@@ -156,6 +156,8 @@ class AnalysisTests(unittest.TestCase):
         }
         quick_response = {
             "object_summary": "Текущий вариант использует нейтральную палитру.",
+            "recommended_direction": 1,
+            "recommended_reason": "Лучше всего соответствует запросу на выразительность.",
             "observations": ["В центре композиции расположен основной объект."],
             "directions": [{
                 "title": "Более выразительный акцент",
@@ -191,6 +193,8 @@ class AnalysisTests(unittest.TestCase):
             )
 
         self.assertEqual(result["object_analysis"]["summary"], quick_response["object_summary"])
+        self.assertEqual(result["object_analysis"]["recommended_direction"], 1)
+        self.assertEqual(result["object_analysis"]["recommended_reason"], quick_response["recommended_reason"])
         self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цветовая палитра")
         self.assertEqual(result["object_analysis"]["directions"][0]["changes"][0]["reference_indices"], [1])
         self.assertEqual(chat_mock.call_count, 2)
@@ -200,6 +204,7 @@ class AnalysisTests(unittest.TestCase):
         self.assertIn("Важно сохранить: логотип", prompt)
         self.assertIn('"reference_number":1', prompt)
         self.assertIn("Номер должен совпадать", prompt)
+        self.assertIn("recommended_direction", prompt)
 
     def test_quick_mode_requires_object_image(self):
         with self.assertRaisesRegex(ReferenceAnalysisError, "фото объекта"):

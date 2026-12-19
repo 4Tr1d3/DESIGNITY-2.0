@@ -421,6 +421,8 @@ def analyze_references(
             "предмет, упаковка, графика, интерфейс, одежда, пространство или другой визуальный результат. "
             "Не предполагай тип объекта, если он неясен по изображению или контексту. Сначала опиши только видимые "
             "наблюдения и отдели их от предположений. Сформируй 2–3 различающихся, реалистичных направления улучшения. "
+            "После сравнения выбери одно самое подходящее направление с учётом задачи и того, что важно сохранить; "
+            "верни его порядковый номер (начиная с 1) в recommended_direction и коротко объясни выбор в recommended_reason. "
             "Для каждого направления укажи: название, общий замысел и список конкретных изменений; в каждом изменении "
             "обозначь область (где), действие (что и как сделать), причину и номера референсов, которые послужили "
             "визуальной опорой (нумерация с 1; пустой список, если опоры нет). Номер должен совпадать с reference_number "
@@ -428,7 +430,8 @@ def analyze_references(
             "просит сохранить. Не выдумывай размеры, бюджет, свойства материалов, технические ограничения или факты, "
             "которых нельзя увидеть. Отмечай вопросы, которые нужно уточнить перед реализацией. Не создавай URL и "
             "не утверждай, что предлагаемый результат уже визуализирован. Цветовые идеи можно дать как предложения, "
-            "не как точное измерение пикселей. Верни только JSON по схеме: {object_summary: string, observations: "
+            "не как точное измерение пикселей. Верни только JSON по схеме: {object_summary: string, "
+            "recommended_direction: number, recommended_reason: string, observations: "
             "[string], directions: [{title: string, concept: string, changes: [{area: string, action: string, "
             "reason: string, reference_indices: [number]}]}], recommendations: [{category: string, recommendation: "
             "string, reason: string}], color_suggestions: [{name: string, hex: string, usage: string}], "
@@ -453,6 +456,8 @@ def analyze_references(
                 for (name, _), colors in zip(prepared_objects, object_palettes)
             ],
             "summary": str(quick_payload.get("object_summary") or "Описание объекта не получено."),
+            "recommended_direction": quick_payload.get("recommended_direction") if isinstance(quick_payload.get("recommended_direction"), int) else 1,
+            "recommended_reason": str(quick_payload.get("recommended_reason") or "Этот вариант лучше всего соответствует указанной задаче и пожеланиям."),
             "observations": quick_payload.get("observations") if isinstance(quick_payload.get("observations"), list) else [],
             "directions": quick_payload.get("directions") if isinstance(quick_payload.get("directions"), list) else [],
             "recommendations": quick_payload.get("recommendations") if isinstance(quick_payload.get("recommendations"), list) else [],

@@ -311,6 +311,22 @@ function renderAnalysis(data) {
 
   if (data.object_analysis) {
     const referenceNames = (data.images_analysis || []).map((image) => image.image_name || "Референс");
+    const directions = Array.isArray(data.object_analysis.directions) ? data.object_analysis.directions : [];
+    const recommendedDirection = Number.isInteger(data.object_analysis.recommended_direction)
+      && data.object_analysis.recommended_direction >= 1
+      && data.object_analysis.recommended_direction <= directions.length
+      ? data.object_analysis.recommended_direction
+      : (directions.length ? 1 : 0);
+    const recommendedTitle = directions[recommendedDirection - 1]?.title || `Вариант ${recommendedDirection}`;
+    if (recommendedDirection) {
+      const recommendation = createElement("aside", "quick-ai-pick");
+      recommendation.append(
+        createElement("span", "quick-ai-pick-label", "ВЫБОР ИИ"),
+        createElement("strong", "", `Рекомендуем вариант ${recommendedDirection}: ${recommendedTitle}`),
+        createElement("p", "", data.object_analysis.recommended_reason || "Он лучше всего соответствует задаче и пожеланиям.")
+      );
+      results.append(recommendation);
+    }
     const objectCard = createElement("section", "result-card object-analysis-card");
     objectCard.append(createElement("h3", "", "Варианты улучшения"));
     objectCard.append(createElement("p", "", data.object_analysis.summary || "Анализ объекта не получен."));
@@ -318,11 +334,13 @@ function renderAnalysis(data) {
       objectCard.append(createElement("h4", "", "Что видно на изображении"));
       addList(objectCard, data.object_analysis.observations);
     }
-    if (Array.isArray(data.object_analysis.directions) && data.object_analysis.directions.length) {
-      objectCard.append(createElement("h4", "", "Направления изменений"));
-      data.object_analysis.directions.forEach((item, index) => {
-        const direction = createElement("article", "object-recommendation quick-direction");
+    if (directions.length) {
+      objectCard.append(createElement("h4", "", "Варианты для твоего изображения"));
+      directions.forEach((item, index) => {
+        const isRecommended = index + 1 === recommendedDirection;
+        const direction = createElement("article", `object-recommendation quick-direction${isRecommended ? " is-ai-recommended" : ""}`);
         direction.append(createElement("span", "result-index", `ВАРИАНТ ${index + 1}`));
+        if (isRecommended) direction.append(createElement("span", "quick-ai-badge", "ВЫБОР ИИ"));
         direction.append(createElement("h4", "", item.title || `Направление ${index + 1}`));
         if (item.concept) direction.append(createElement("p", "", item.concept));
         const steps = Array.isArray(item.changes) ? item.changes : [];
@@ -373,6 +391,18 @@ function renderAnalysis(data) {
       addList(objectCard, data.object_analysis.constraints);
     }
     results.append(objectCard);
+
+    if (Array.isArray(data.file_errors) && data.file_errors.length) {
+      data.file_errors.forEach((item) => {
+        if (!item?.image_name || !item?.error) return;
+        if (!rejectedFiles.some((file) => file.name === item.image_name)) {
+          rejectedFiles.push({ name: item.image_name, error: item.error });
+        }
+      });
+      renderSelectedFiles();
+    }
+    results.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
   }
 
   // ОБЩАЯ КОНЦЕПЦИЯ
@@ -932,7 +962,9 @@ async function runAnalysis() {
     setFeedback(
       Array.isArray(latestAnalysis.file_errors) && latestAnalysis.file_errors.length
         ? "Анализ завершён. Некоторые файлы исключены: проверь сообщения рядом с ними."
-        : "Анализ завершён. Выбери характеристики и сформируй дизайн-бриф.",
+        : (activeCreationMode === "quick"
+          ? "Quick-анализ готов. Designity выделил рекомендуемый вариант и показал альтернативы."
+          : "Анализ референсов готов. Выбери характеристики и сформируй дизайн-бриф."),
       false
     );
   } catch (error) {

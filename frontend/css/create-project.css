@@ -285,7 +285,12 @@ h1 span {
 .object-analysis-card { border-left: 3px solid var(--orange); }
 .object-recommendation { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #171513; }
 .quick-direction { border-color: #574237; background: linear-gradient(140deg,#211c19,#171513); }
+.quick-direction.is-ai-recommended { border-color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); }
 .quick-direction > h4 { margin: 8px 0; font-size: 18px; }
+.quick-ai-pick { display: grid; gap: 8px; margin: 18px 0; padding: 18px 22px; border: 1px solid var(--orange); border-radius: 16px; background: linear-gradient(115deg,rgba(255,103,54,.16),rgba(25,22,20,.96) 58%); }
+.quick-ai-pick-label, .quick-ai-badge { width: fit-content; color: var(--orange); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.quick-ai-pick p { margin: 0; color: var(--muted); line-height: 1.55; }
+.quick-ai-badge { display: inline-flex; margin: 7px 0 0 10px; padding: 5px 8px; border: 1px solid rgba(255,103,54,.45); border-radius: 999px; vertical-align: middle; }
 .quick-change { margin: 10px 0; padding: 11px 13px; border-left: 2px solid #9c6246; background: #121110; }
 .quick-change p { margin: 5px 0; }
 .quick-change small { display: block; margin-top: 5px; }

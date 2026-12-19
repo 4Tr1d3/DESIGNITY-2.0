@@ -63,7 +63,7 @@ const UI_TRANSLATIONS = {
   "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette.",
   "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes",
   "Продолжить проект в Pro": "Continue this project in Pro", "Переводим Quick-проект в Pro…": "Opening the Quick project in Pro…", "Проект открыт в Pro. Все фото, анализы и материалы сохранены.": "Project opened in Pro. Its images, analyses, and materials are preserved.",
-  "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached image", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You", "Проверяем локальную AI-модель…": "Checking the local AI model…", "Локальная AI-модель доступна.": "Local AI model is ready.", "Не удаётся подключиться к Ollama. Проверьте контейнер Ollama.": "Cannot connect to Ollama. Check the Ollama container.", "Ollama и выбранная модель доступны.": "Ollama and the selected model are ready."
+  "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached image", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You"
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -149,23 +149,6 @@ const previewUrls = new Set();
 function setFeedback(message, isError = true) {
   feedback.textContent = translateText(message);
   feedback.classList.toggle("is-success", !isError);
-}
-
-async function updateAiHealth() {
-  const status = document.querySelector("#ai-health-status");
-  try {
-    const response = await fetch("/api/ai/health");
-    const payload = await response.json();
-    status.classList.toggle("is-ready", Boolean(response.ok && payload.success));
-    status.classList.toggle("is-unavailable", !response.ok || !payload.success);
-    status.textContent = response.ok && payload.success
-      ? `${translateText("Локальная AI-модель доступна.")} (${payload.model})`
-      : translateText(payload.message || "Не удаётся подключиться к Ollama. Проверьте контейнер Ollama.");
-  } catch {
-    status.classList.remove("is-ready");
-    status.classList.add("is-unavailable");
-    status.textContent = translateText("Не удаётся подключиться к Ollama. Проверьте контейнер Ollama.");
-  }
 }
 
 creationModeCards.forEach((card) => {
@@ -2261,7 +2244,6 @@ navCreateLink.addEventListener("click", (event) => {
 });
 
 historyClearButton.addEventListener("click", clearHistory);
-updateAiHealth();
 
 // Сохранение в историю после успешного формирования брифа
 const originalRenderBrief = renderBrief;

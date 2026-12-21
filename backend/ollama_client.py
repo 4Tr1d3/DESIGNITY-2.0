@@ -94,7 +94,7 @@ def chat(
             "num_ctx": get_num_ctx(),
             "num_predict": num_predict,
         },
-        "keep_alive": "10m",
+        "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
     }
 
     if images:

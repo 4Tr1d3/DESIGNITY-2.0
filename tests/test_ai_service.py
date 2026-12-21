@@ -9,9 +9,12 @@ from PIL import Image
 
 from backend.ai_service import (
     ReferenceAnalysisError,
+    _chat_json,
     _prepare_image,
     analyze_references,
     generate_design_brief,
+    generate_text_only_analysis,
+    continue_project_work,
 )
 from backend.ollama_client import OllamaClientError
 
@@ -23,11 +26,27 @@ def make_png(color=(230, 100, 40)):
 
 
 class ImagePreparationTests(unittest.TestCase):
+    def test_extreme_image_dimensions_are_rejected_before_decode(self):
+        with patch("backend.ai_service.Image.open") as open_image:
+            open_image.return_value.format = "PNG"
+            open_image.return_value.width = 10000
+            open_image.return_value.height = 10000
+            with self.assertRaisesRegex(ReferenceAnalysisError, "слишком большое разрешение"):
+                _prepare_image(b"header", "oversized.png")
+        open_image.return_value.load.assert_not_called()
+
     def test_image_is_converted_to_jpeg_and_palette_is_extracted(self):
         prepared, palette = _prepare_image(make_png(), "reference.png")
         self.assertEqual(prepared[:2], b"\xff\xd8")
         self.assertTrue(palette)
         self.assertEqual(palette[0], "#E66428")
+
+    def test_large_reference_is_resized_before_model_inference(self):
+        buffer = BytesIO()
+        Image.new("RGB", (2400, 1200), (120, 130, 140)).save(buffer, format="JPEG")
+        prepared, _ = _prepare_image(buffer.getvalue(), "large.jpg")
+        with Image.open(BytesIO(prepared)) as image:
+            self.assertEqual(image.size, (1600, 800))
 
     def test_empty_image_is_rejected(self):
         with self.assertRaises(ReferenceAnalysisError):
@@ -94,7 +113,8 @@ class AnalysisTests(unittest.TestCase):
                 ]
                 self.assertEqual(
                     [len(call.args[1]) for call in image_calls],
-                    [3] * ((image_count + 2) // 3) if image_count > 3 else [image_count],
+                    [3] * (image_count // 3) + ([image_count % 3] if image_count % 3 else [])
+                    if image_count > 3 else [image_count],
                 )
                 self.assertTrue(all(call.kwargs["num_predict"] == 5500 for call in image_calls))
                 if image_count > 3:
@@ -131,20 +151,94 @@ class AnalysisTests(unittest.TestCase):
     def test_analysis_returns_one_result_per_image(self):
         response = {
             "summary": "Минималистичная концепция",
-            "images_analysis": [{"description": "Первый"}, {"description": "Второй"}],
+            "images_analysis": [
+                {"description": "Первый", "visual_score": 5, "visual_score_reason": "Ясная композиция"},
+                {"description": "Второй", "visual_score": 2, "visual_score_reason": "Мало визуальных опор"},
+            ],
             "common_features": ["Сетка"],
             "differences": ["Разные оттенки"],
             "style_keywords": ["минимализм"],
             "design_recommendations": [],
         }
-        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)):
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as chat_mock:
             result = analyze_references(
                 [("one.png", make_png()), ("two.png", make_png((20, 40, 60)))],
                 "Тестовый проект",
+                language="en",
             )
         self.assertEqual(len(result["images_analysis"]), 2)
         self.assertEqual(result["images_analysis"][0]["image_name"], "one.png")
+        self.assertEqual(result["images_analysis"][0]["visual_score"], 5)
+        self.assertEqual(result["images_analysis"][1]["visual_score"], 2)
+        self.assertIn("визуальную выразительность и полезность", chat_mock.call_args.args[0])
+        self.assertIn("English", chat_mock.call_args.args[0])
         self.assertTrue(result["color_palette"])
+
+    def test_quick_mode_uses_object_images_and_returns_recommendations(self):
+        reference_response = {
+            "summary": "Светлый спокойный стиль",
+            "images_analysis": [{"description": "Референс"}],
+            "common_features": ["Светлая гамма"],
+            "style_keywords": ["спокойный"],
+            "design_recommendations": [],
+        }
+        quick_response = {
+            "object_summary": "Текущий вариант использует нейтральную палитру.",
+            "recommended_direction": 1,
+            "recommended_reason": "Лучше всего соответствует запросу на выразительность.",
+            "observations": ["В центре композиции расположен основной объект."],
+            "directions": [{
+                "title": "Более выразительный акцент",
+                "concept": "Сохранить базовую композицию и усилить фокус.",
+                "changes": [{
+                    "area": "Центральная часть",
+                    "action": "Добавить контрастный цветовой акцент.",
+                    "reason": "В референсе 1 акцент направляет внимание.",
+                    "reference_indices": [1],
+                }],
+            }],
+            "recommendations": [{
+                "category": "Цветовая палитра",
+                "recommendation": "Рассмотреть тёплый светлый оттенок.",
+                "reason": "Он поддержит спокойные референсы.",
+            }],
+            "color_suggestions": [{"name": "Тёплый белый", "hex": "#F2EDE3", "usage": "Фон"}],
+            "constraints": ["Проверить освещение при дневном свете."],
+        }
+
+        with patch(
+            "backend.ai_service.chat",
+            side_effect=[
+                json.dumps(reference_response, ensure_ascii=False),
+                json.dumps(quick_response, ensure_ascii=False),
+            ],
+        ) as chat_mock:
+            result = analyze_references(
+                [("reference.png", make_png((230, 220, 205)))],
+                "Тип: постер\nЗадача: Сделать выразительнее\nВажно сохранить: логотип",
+                object_images=[("kitchen.png", make_png((170, 160, 145)))],
+                mode="quick",
+            )
+
+        self.assertEqual(result["object_analysis"]["summary"], quick_response["object_summary"])
+        self.assertEqual(result["object_analysis"]["recommended_direction"], 1)
+        self.assertEqual(result["object_analysis"]["recommended_reason"], quick_response["recommended_reason"])
+        self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цветовая палитра")
+        self.assertEqual(result["object_analysis"]["directions"][0]["changes"][0]["reference_indices"], [1])
+        self.assertEqual(chat_mock.call_count, 2)
+        self.assertEqual(len(chat_mock.call_args_list[1].args[1]), 1)
+        prompt = chat_mock.call_args_list[1].args[0]
+        self.assertIn("универсальный визуальный консультант", prompt)
+        self.assertIn("Важно сохранить: логотип", prompt)
+        self.assertIn('"reference_number":1', prompt)
+        self.assertIn("Номер должен совпадать", prompt)
+        self.assertIn("recommended_direction", prompt)
+
+    def test_quick_mode_requires_object_image(self):
+        with self.assertRaisesRegex(ReferenceAnalysisError, "фото объекта"):
+            analyze_references(
+                [("reference.png", make_png())], mode="quick"
+            )
 
     def test_less_than_two_images_is_rejected(self):
         with self.assertRaises(ReferenceAnalysisError):
@@ -184,6 +278,44 @@ class AnalysisTests(unittest.TestCase):
 
 
 class BriefTests(unittest.TestCase):
+    def test_invalid_model_json_is_retried_once(self):
+        with patch("backend.ai_service.chat", side_effect=["{broken", '{"reply":"исправил"}']) as model:
+            result = _chat_json("Верни JSON")
+        self.assertEqual(result, {"reply": "исправил"})
+        self.assertEqual(model.call_count, 2)
+        self.assertIn("некорректным", model.call_args.args[0])
+
+    def test_text_only_analysis_returns_provisional_direction_without_claiming_url_review(self):
+        response = {
+            "summary": "Сдержанная айдентика с тёплым акцентом.",
+            "common_features": ["Чёткая иерархия"],
+            "differences": [],
+            "style_keywords": ["тёплый", "лаконичный"],
+            "design_recommendations": [{"category": "Цвет", "recommendation": "Добавить терракотовый акцент."}],
+            "source_note": "Предварительно по тексту; ссылки не открывались.",
+        }
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            result = generate_text_only_analysis(
+                "Айдентика кофейни", ["https://pinterest.com/example"]
+            )
+
+        self.assertEqual(result["analysis_type"], "text_only")
+        self.assertEqual(result["images_analysis"], [])
+        self.assertEqual(result["source_links"], ["https://pinterest.com/example"])
+        self.assertIn("не открывал ссылки", mock_chat.call_args.args[0])
+        self.assertIsNone(mock_chat.call_args.args[1] if len(mock_chat.call_args.args) > 1 else None)
+
+    def test_text_only_analysis_requires_description_or_url(self):
+        with self.assertRaisesRegex(ReferenceAnalysisError, "описание проекта"):
+            generate_text_only_analysis("")
+
+    def test_text_only_analysis_uses_selected_output_language(self):
+        response = {"summary": "A calm visual identity", "source_note": "Preliminary text analysis; links were not opened."}
+        with patch("backend.ai_service.chat", return_value=json.dumps(response)) as mock_chat:
+            result = generate_text_only_analysis("Cafe identity", language="en")
+        self.assertEqual(result["summary"], "A calm visual identity")
+        self.assertIn("English", mock_chat.call_args.args[0])
+
     def test_brief_requires_selected_features(self):
         with self.assertRaises(ReferenceAnalysisError):
             generate_design_brief({"summary": "Тест"}, [])
@@ -241,6 +373,42 @@ class BriefTests(unittest.TestCase):
         self.assertIn("Минимализм", prompt)
         self.assertFalse(mock_chat.call_args.kwargs["think"])
         self.assertEqual(mock_chat.call_args.kwargs["num_predict"], 2400)
+
+    def test_brief_applies_saved_project_tools(self):
+        response = {"concept": "Связная система", "color_palette": [], "key_elements": [], "final_recommendations": []}
+        project_context = {
+            "palette": [{"name": "Тёплый акцент", "hex": "#AABBCC", "usage": "Кнопки"}],
+            "typography": {"style": "Контрастные заголовки", "roles": [{"role": "heading", "family": "Georgia, serif", "size": 40}]},
+            "moodboard_notes": ["Сохранить много воздуха"],
+        }
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            result = generate_design_brief({"summary": "Тест"}, ["Композиция"], project_context=project_context)
+        prompt = mock_chat.call_args.args[0]
+        self.assertIn("#AABBCC", prompt)
+        self.assertIn("Georgia, serif", prompt)
+        self.assertIn("Сохранить много воздуха", prompt)
+        self.assertTrue(result["project_context_applied"]["typography_applied"])
+
+    def test_project_continuation_uses_history_and_attached_updated_image(self):
+        project = {"name": "Тест", "mode": "quick", "description": "Постер"}
+        response = {"reply": "Сохранил композицию и добавил новый акцент."}
+        with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
+            reply = continue_project_work(
+                project=project,
+                analysis={"summary": "Светлый постер"},
+                brief={"concept": "Минималистичная композиция"},
+                project_context={"palette": [{"hex": "#AABBCC"}]},
+                history=[{"role": "user", "content": "Сделай минималистично"}],
+                user_message="Поменял фон на тёмный, проверь контраст",
+                images=[b"original", b"updated"],
+            )
+        self.assertIn("новый акцент", reply)
+        prompt = mock_chat.call_args.args[0]
+        self.assertIn("Светлый постер", prompt)
+        self.assertIn("Сделай минималистично", prompt)
+        self.assertIn("Поменял фон на тёмный", prompt)
+        self.assertIn("new_image_attached", prompt)
+        self.assertEqual(mock_chat.call_args.args[1], [b"original", b"updated"])
 
 
 if __name__ == "__main__":

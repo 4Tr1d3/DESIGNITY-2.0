@@ -54,60 +54,116 @@
   </aside>
 
   <main class="main-content" id="create">
-    <div class="reference-art" aria-hidden="true">
-      <!-- Изображения уже содержат собственную форму и обводку. Не добавлять им рамки или border-radius. -->
-      <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
-      <img class="reference-stairs" src="../assets/stairs-reference.png" alt="">
+    <div class="ambient-art" aria-hidden="true">
+      <div class="reference-art">
+        <img class="reference-abstract" src="../assets/abstract-reference.png" alt="">
+        <img class="reference-stairs" src="../assets/stairs-reference.png" alt="">
+        <img class="reference-architecture" src="../assets/arch.png" alt="">
+        <img class="reference-orbit" src="../assets/round.png" alt="">
+        <img class="reference-statue" src="../assets/STATUE%201.png" alt="">
+      </div>
+      <div class="decorative-cross cross-top"><span>✳</span></div>
+      <div class="decorative-cross cross-middle"><span>✳</span></div>
+      <div class="decorative-star star-top"><span>✦</span></div>
+      <div class="decorative-orbit orbit-top"></div>
+      <div class="decorative-orbit orbit-bottom"></div>
     </div>
-    <div class="decorative-cross cross-top">
-      <svg width="105" height="105" viewBox="0 0 95 95" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.583 87.2343L66.7411 15.5297" stroke="url(#paint0_linear_77_220)"/>
-        <path d="M16.3691 36.3061L88.0736 69.4643" stroke="url(#paint1_linear_77_220)"/>
-        <path d="M48.1373 50.9965L50.7919 50.0204L51.7679 52.6753L49.113 53.6512L48.1373 50.9965Z" fill="#FF7139"/>
-        <defs>
-        <linearGradient id="paint0_linear_77_220" x1="67.195" y1="15.7396" x2="34.0368" y2="87.4441" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.432692" stop-color="#FF7139"/>
-        <stop offset="0.620192" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="paint1_linear_77_220" x1="16.1592" y1="36.7599" x2="87.8637" y2="69.9181" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.466346" stop-color="#FF7139"/>
-        <stop offset="0.543269" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        </defs>
-      </svg>
-    </div>
-    <div class="decorative-cross cross-middle">
-        <svg width="105" height="105" viewBox="0 0 95 95" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.583 87.2343L66.7411 15.5297" stroke="url(#paint0_linear_77_220)"/>
-        <path d="M16.3691 36.3061L88.0736 69.4643" stroke="url(#paint1_linear_77_220)"/>
-        <path d="M48.1373 50.9965L50.7919 50.0204L51.7679 52.6753L49.113 53.6512L48.1373 50.9965Z" fill="#FF7139"/>
-        <defs>
-        <linearGradient id="paint0_linear_77_220" x1="67.195" y1="15.7396" x2="34.0368" y2="87.4441" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.432692" stop-color="#FF7139"/>
-        <stop offset="0.620192" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="paint1_linear_77_220" x1="16.1592" y1="36.7599" x2="87.8637" y2="69.9181" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#994422" stop-opacity="0"/>
-        <stop offset="0.466346" stop-color="#FF7139"/>
-        <stop offset="0.543269" stop-color="#FF7139"/>
-        <stop offset="1" stop-color="#994422" stop-opacity="0"/>
-        </linearGradient>
-        </defs>
-      </svg>
-    </div>
-    <div class="decorative-star star-top">
-      <svg width="83" height="106" viewBox="0 0 83 106" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M54.4937 -8.64267e-06C43.183 53.3518 43.183 53.3518 82.4403 63.2098C42.1998 57.2672 42.1998 57.2673 27.9465 105.718C38.274 56.2814 38.274 56.2814 -0.000125349 42.5079C39.2572 52.366 39.2572 52.366 54.4937 -8.64267e-06Z" fill="#FF7139"/>
-      </svg>
-    </div>
-    <div class="decorative-orbit orbit-top"></div>
-    <div class="decorative-orbit orbit-bottom"></div>
+    <section class="projects-section" id="projects" hidden aria-live="polite">
+      <div class="section-heading"><span>ОБЩЕЕ ПРОСТРАНСТВО</span><div class="heading-line"></div></div>
+      <div class="projects-heading">
+        <div><h1>Твои <span>проекты</span></h1><p>Один список для быстрых идей и профессиональной работы.</p></div>
+        <button class="projects-new-button" id="new-project-button" type="button">Новый проект</button>
+      </div>
+      <div class="projects-summary" id="projects-summary" hidden>
+        <span id="projects-summary-mode" class="project-badge"></span>
+        <h2 id="projects-summary-name"></h2>
+        <p id="projects-summary-description"></p>
+        <button id="project-promote-pro" class="projects-new-button" type="button" hidden>Продолжить проект в Pro</button>
+        <p id="project-promote-status" class="workspace-muted" role="status" aria-live="polite"></p>
+        <div class="workspace-columns">
+          <section><h3>Библиотека референсов</h3><p class="workspace-muted">Изображения, загруженные в этот проект. Ссылки на источники хранятся в материалах.</p><div id="workspace-assets" class="workspace-items reference-library-grid"></div></section>
+          <section><h3>Материалы</h3><div id="workspace-artifacts" class="workspace-items"></div></section>
+        </div>
+        <section class="typography-studio" id="typography-studio" hidden>
+          <div class="typography-studio-toolbar"><div><h3>Typography Studio</h3><p class="workspace-muted">Настрой иерархию текста и сохрани систему для проекта.</p></div><button id="typography-studio-save" type="button">Сохранить типографику</button></div>
+          <label class="typography-notes-label" for="typography-studio-notes">Направление и рекомендации</label>
+          <textarea id="typography-studio-notes" rows="3" maxlength="1200" placeholder="Например: выразительный заголовок, спокойный основной текст, хорошая читаемость"></textarea>
+          <div class="typography-studio-roles" id="typography-studio-roles"></div>
+          <div class="typography-sample" id="typography-sample" aria-live="polite"><strong>Заголовок проекта</strong><p>Пример основного текста для проверки читаемости и иерархии.</p><span>АКЦЕНТ · 01</span></div>
+          <p class="typography-studio-status" id="typography-studio-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="color-studio" id="color-studio" hidden>
+          <div class="color-studio-toolbar"><div><h3>Color Studio</h3><p class="workspace-muted">Настрой палитру проекта и сохрани её вместе с материалами.</p></div><div class="color-studio-actions"><button id="color-studio-add" type="button">Добавить цвет</button><button id="color-studio-save" type="button">Сохранить палитру</button></div></div>
+          <div class="color-studio-list" id="color-studio-list"></div>
+          <p class="color-studio-status" id="color-studio-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="moodboard-editor" id="moodboard-editor" hidden>
+          <div class="moodboard-toolbar"><div><h3>Moodboard</h3><p class="workspace-muted">Перетащи карточки, добавляй заметки и собирай визуальное направление.</p></div><div class="moodboard-actions"><button id="moodboard-add-note" type="button">Добавить заметку</button><button id="moodboard-save" type="button">Сохранить доску</button></div></div>
+          <div class="moodboard-canvas" id="moodboard-canvas" aria-live="polite"></div>
+          <p class="moodboard-status" id="moodboard-status" role="status" aria-live="polite"></p>
+        </section>
+        <button id="moodboard-open" class="projects-new-button" type="button" hidden>Открыть Moodboard</button>
+        <section class="project-chat" id="project-chat">
+          <div class="project-chat-heading"><h3>Продолжить работу с ИИ</h3><p class="workspace-muted">Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.</p></div>
+          <div class="project-chat-messages" id="project-chat-messages" aria-live="polite"></div>
+          <form id="project-chat-form" class="project-chat-form">
+            <textarea id="project-chat-message" rows="3" maxlength="2000" required placeholder="Например: я поменял цвет фона, предложи новый акцент и проверь контраст"></textarea>
+            <div class="project-chat-controls"><label class="project-chat-attach">Добавить обновлённое фото<input id="project-chat-image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label><span id="project-chat-file-name" class="workspace-muted"></span><button id="project-chat-send" type="submit">Продолжить</button></div>
+            <p id="project-chat-status" class="project-chat-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+        <button id="projects-back-button" class="projects-new-button" type="button">К списку проектов</button>
+      </div>
+      <div class="projects-toolbar">
+        <div class="project-mode-tabs" role="group" aria-label="Фильтр по режиму">
+          <button type="button" class="project-mode-tab active" data-mode="all" aria-pressed="true">Все</button>
+          <button type="button" class="project-mode-tab" data-mode="quick" aria-pressed="false">Quick</button>
+          <button type="button" class="project-mode-tab" data-mode="pro" aria-pressed="false">Pro</button>
+        </div><span id="projects-count" class="projects-count"></span>
+      </div>
+      <div id="projects-list" class="projects-grid"></div>
+      <div id="projects-empty" class="projects-empty" hidden><h2>Пока нет проектов</h2><p>Создай проект в Quick или Pro — он появится здесь.</p><button type="button" class="projects-new-button" id="empty-new-project-button">Создать первый проект</button></div>
+    </section>
+
+    <section class="settings-section" id="settings" hidden>
+      <div class="section-heading"><span>ПЕРСОНАЛЬНОЕ ПРОСТРАНСТВО</span><div class="heading-line"></div></div>
+      <div class="settings-heading"><div><h1>Настройки <span>Designity</span></h1><p>Настрой приложение под свою работу.</p></div></div>
+      <div class="settings-grid">
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">◐</span>
+          <div><h2>Внешний вид</h2><p>Выбери тему приложения.</p></div>
+          <label class="settings-control-label" for="setting-theme">Тема</label>
+          <select id="setting-theme" class="settings-select">
+            <option value="dark">Тёмная</option>
+            <option value="light">Светлая</option>
+          </select>
+        </section>
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">文</span>
+          <div><h2>Язык</h2><p>Язык интерфейса и ответов ИИ.</p></div>
+          <label class="settings-control-label" for="setting-language">Язык</label>
+          <select id="setting-language" class="settings-select">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </section>
+        <section class="settings-card">
+          <span class="settings-card-icon" aria-hidden="true">✳</span>
+          <div><h2>Режим по умолчанию</h2><p>Открывать выбранный режим при создании нового проекта.</p></div>
+          <label class="settings-control-label" for="setting-default-mode">Предпочтительный режим</label>
+          <select id="setting-default-mode" class="settings-select">
+            <option value="quick">Quick</option>
+            <option value="pro">Pro</option>
+          </select>
+        </section>
+        <section class="settings-card settings-card-toggle">
+          <span class="settings-card-icon" aria-hidden="true">↺</span>
+          <div><h2>История генераций</h2><p>Добавлять созданные брифы в общий список истории.</p></div>
+          <label class="settings-switch-label" for="setting-save-history"><span>Сохранять брифы в истории</span><input id="setting-save-history" type="checkbox" checked><span class="settings-switch" aria-hidden="true"></span></label>
+        </section>
+      </div>
+      <p class="settings-save-note" id="settings-save-note" aria-live="polite">Настройки сохраняются автоматически в этом браузере.</p>
+    </section>
 
     <section class="create-panel" id="create-panel">
       <div class="section-heading">
@@ -115,17 +171,55 @@
         <div class="heading-line"></div>
       </div>
 
+      <div class="creation-mode-picker" role="group" aria-label="Режим создания проекта">
+        <button class="creation-mode-card is-selected" type="button" data-mode="quick" aria-pressed="true">
+          <span class="creation-mode-icon" aria-hidden="true">✳</span>
+          <span class="creation-mode-copy"><strong>Quick</strong><small>Фото объекта, референсы и понятные рекомендации</small></span>
+          <span class="creation-mode-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="creation-mode-card" type="button" data-mode="pro" aria-pressed="false">
+          <span class="creation-mode-icon" aria-hidden="true">◈</span>
+          <span class="creation-mode-copy"><strong>Pro</strong><small>Профессиональный проект и инструменты дизайнера</small></span>
+          <span class="creation-mode-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
       <h1>Загрузи референсы<br>и начни <span>создавать</span></h1>
 
-      <p class="description">
-        Добавь несколько изображений, и Designity найдет связи,<br class="desktop-break">
-        проанализирует стили и создаст дизайн
+      <p class="description" id="creation-mode-description">
+        Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить.
       </p>
 
-      <label class="description-label" for="project-description">ОПИСАНИЕ ПРОЕКТА (НЕОБЯЗАТЕЛЬНО)</label>
-      <textarea id="project-description" class="project-description" rows="2"
-        placeholder="Например: айдентика кофейни в минималистичном стиле..."></textarea>
+      <label class="description-label" for="project-description">ЧТО ХОЧЕШЬ ИЗМЕНИТЬ? (НЕОБЯЗАТЕЛЬНО)</label>
+      <textarea id="project-description" class="project-description" rows="3"
+        placeholder="Опиши своими словами: что это, что хочется улучшить и что важно сохранить."></textarea>
 
+      <div class="quick-context-fields" id="quick-context-fields">
+        <label for="quick-context-type">Что это? <span>(необязательно)</span></label>
+        <input id="quick-context-type" type="text" maxlength="120" placeholder="Например: постер, рюкзак, экран приложения">
+        <label for="quick-context-keep">Что важно сохранить? <span>(необязательно)</span></label>
+        <input id="quick-context-keep" type="text" maxlength="300" placeholder="Например: логотип, форму, основные функции">
+      </div>
+
+      <div class="pro-reference-links" id="pro-reference-links" hidden>
+        <label class="description-label" for="pro-reference-urls">ССЫЛКИ НА РЕФЕРЕНСЫ (НЕОБЯЗАТЕЛЬНО)</label>
+        <p class="upload-help">Добавь ссылки на Pinterest, Behance или другие источники — по одной на строку. Они сохранятся в материалах Pro-проекта.</p>
+        <textarea id="pro-reference-urls" class="project-description" rows="3" maxlength="3000" placeholder="https://www.pinterest.com/...&#10;https://www.behance.net/..."></textarea>
+      </div>
+
+      <div class="quick-upload-group" id="quick-object-group">
+        <label class="description-label" for="object-input">ТЕКУЩИЙ ВАРИАНТ</label>
+        <p class="upload-help">Загрузи фото, макет или скриншот того, что хочешь улучшить. Можно добавить несколько изображений.</p>
+        <label class="upload-zone object-upload-zone" id="object-upload-zone" for="object-input">
+          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения текущего варианта">
+          <span class="upload-title" id="object-upload-title">Добавь текущий вариант</span>
+          <span class="upload-subtitle" id="object-upload-subtitle">Предмет, экран, графику, одежду или пространство</span>
+        </label>
+        <div class="selected-files" id="selected-object-files" aria-live="polite"></div>
+      </div>
+
+      <label class="description-label" for="reference-input" id="reference-label">ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ</label>
+      <p class="upload-help" id="reference-help">Добавь идеи и примеры стиля, который тебе нравится.</p>
       <label class="upload-zone" id="upload-zone" for="reference-input">
         <input id="reference-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения для анализа">
         <svg width="103" height="103" viewBox="0 0 103 103" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -140,7 +234,7 @@
       </label>
 
       <button class="analyze-button" id="analyze-button" type="button" disabled>
-        Запустить анализ
+        Проанализировать объект
       </button>
 
       <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
@@ -148,6 +242,23 @@
       <section class="results" id="results" hidden aria-live="polite"></section>
 
     </section>
+
+    <dialog class="project-dialog" id="project-dialog" aria-labelledby="project-dialog-title">
+      <form id="project-form">
+        <div class="project-dialog-top"><div><span class="project-dialog-kicker">НОВАЯ РАБОТА</span><h2 id="project-dialog-title">Создать проект</h2></div><button type="button" class="dialog-close" id="close-project-dialog" aria-label="Закрыть">×</button></div>
+        <label class="project-form-label" for="new-project-name">Название</label>
+        <input id="new-project-name" name="name" maxlength="120" required placeholder="Например, гостиная для Анны">
+        <label class="project-form-label" for="new-project-description">Кратко о задаче</label>
+        <textarea id="new-project-description" name="description" maxlength="4000" rows="3" placeholder="Что нужно придумать или улучшить?"></textarea>
+        <span class="project-form-label">Выбери режим</span>
+        <div class="project-mode-choices">
+          <label class="project-mode-choice"><input type="radio" name="mode" value="quick" checked><span><strong>Quick</strong><small>Фото объекта, референсы и рекомендации</small></span></label>
+          <label class="project-mode-choice"><input type="radio" name="mode" value="pro"><span><strong>Pro</strong><small>Рабочее пространство и инструменты дизайнера</small></span></label>
+        </div>
+        <p id="project-form-error" class="project-form-error" role="alert"></p>
+        <div class="project-dialog-actions"><button type="button" class="project-cancel-button" id="cancel-project-dialog">Отмена</button><button type="submit" class="projects-new-button">Создать проект</button></div>
+      </form>
+    </dialog>
 
     
 

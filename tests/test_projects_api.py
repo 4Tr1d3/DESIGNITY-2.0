@@ -255,7 +255,7 @@ class ProjectsApiTests(unittest.TestCase):
         })
         self.assertEqual(invalid.status_code, 400)
 
-    @patch("backend.projects_api.continue_project_work", return_value="Понял, обновлю контраст.")
+    @patch("backend.projects_api.continue_project_work", return_value={"reply": "Понял, обновлю контраст.", "board_actions": [{"type": "note", "text": "Усилить контраст", "fill": "#f5eee6"}]})
     def test_project_chat_persists_followups_and_updated_photo(self, continue_mock):
         created = self.client.post("/api/projects", json={"name": "Итерации", "mode": "quick"})
         project_id = created.get_json()["data"]["id"]
@@ -283,6 +283,7 @@ class ProjectsApiTests(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(len(continue_mock.call_args.kwargs["images"]), 2)
         self.assertIn("Понял", first.get_json()["data"]["messages"][-1]["content"])
+        self.assertEqual(first.get_json()["data"]["messages"][-1]["board_actions"][0]["text"], "Усилить контраст")
         image_id = first.get_json()["data"]["image_asset_id"]
         preview = self.client.get(f"/api/projects/{project_id}/assets/{image_id}?inline=1")
         self.assertEqual(preview.status_code, 200)
@@ -429,6 +430,13 @@ class ProjectsApiTests(unittest.TestCase):
 
         self.assertEqual(board.status_code, 201)
         self.assertEqual(changed.status_code, 200)
+        saved_items = changed.get_json()["data"]["payload"]["items"]
+        self.assertTrue(saved_items[0].get("id"))
+        stable_id = saved_items[0]["id"]
+        changed_again = self.client.put(f"/api/projects/{project_id}/artifacts/{artifact_id}", json={
+            "kind": "moodboard", "payload": {"items": [{"id": stable_id, "type": "note", "text": "Обновлено"}]},
+        })
+        self.assertEqual(changed_again.get_json()["data"]["payload"]["items"][0]["id"], stable_id)
         self.assertEqual(workspace["artifacts"][0]["payload"]["items"][0]["text"], "Тёплый акцент")
 
         quick = self.client.post("/api/projects", json={"name": "Quick", "mode": "quick"})
@@ -436,3 +444,26 @@ class ProjectsApiTests(unittest.TestCase):
             "kind": "moodboard", "payload": {"items": []},
         })
         self.assertEqual(rejected.status_code, 400)
+
+    def test_local_contrast_check_reports_known_and_missing_colors(self):
+        good = self.client.post("/api/projects/checks/contrast", json={"foreground": "#000000", "background": "#ffffff"})
+        weak = self.client.post("/api/projects/checks/contrast", json={"foreground": "#777777", "background": "#ffffff"})
+        missing = self.client.post("/api/projects/checks/contrast", json={"foreground": "bad", "background": "#ffffff"})
+        self.assertEqual(good.get_json()["data"]["status"], "pass")
+        self.assertGreaterEqual(good.get_json()["data"]["ratio"], 4.5)
+        self.assertEqual(weak.get_json()["data"]["status"], "attention")
+        self.assertEqual(missing.get_json()["data"]["status"], "insufficient_data")
+
+    def test_dedicated_board_page_and_canvas_objects_are_saved(self):
+        page = self.client.get("/board")
+        self.assertEqual(page.status_code, 200)
+        page.close()
+        project_id = self.client.post("/api/projects", json={"name": "Board", "mode": "pro"}).get_json()["data"]["id"]
+        response = self.client.post(f"/api/projects/{project_id}/artifacts", json={"kind": "moodboard", "payload": {"items": [
+            {"id": "shape-one", "type": "circle", "x": 120, "y": 45, "fill": "#f0865f"},
+            {"id": "line-one", "type": "stroke", "points": [[1, 2], [3, 5]], "fill": "#222222"},
+        ]}})
+        self.assertEqual(response.status_code, 201)
+        saved = self.client.get(f"/api/projects/{project_id}").get_json()["data"]["artifacts"][0]["payload"]["items"]
+        self.assertEqual(saved[0]["x"], 120)
+        self.assertEqual(saved[1]["points"], [[1, 2], [3, 5]])

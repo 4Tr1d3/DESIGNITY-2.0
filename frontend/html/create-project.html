@@ -35,6 +35,11 @@
         <span>Мои проекты</span>
       </a>
 
+      <a class="nav-link" href="/board" aria-label="Открыть доску проекта">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"></rect><rect x="13" y="3" width="8" height="5" rx="1"></rect><rect x="13" y="10" width="8" height="11" rx="1"></rect><rect x="3" y="13" width="8" height="8" rx="1"></rect></svg>
+        <span>Доска проекта</span>
+      </a>
+
       <a class="nav-link" href="#history">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3.5 8A9 9 0 1 1 3 13"></path>
@@ -97,12 +102,11 @@
           <div class="color-studio-list" id="color-studio-list"></div>
           <p class="color-studio-status" id="color-studio-status" role="status" aria-live="polite"></p>
         </section>
-        <section class="moodboard-editor" id="moodboard-editor" hidden>
-          <div class="moodboard-toolbar"><div><h3>Moodboard</h3><p class="workspace-muted">Перетащи карточки, добавляй заметки и собирай визуальное направление.</p></div><div class="moodboard-actions"><button id="moodboard-add-note" type="button">Добавить заметку</button><button id="moodboard-save" type="button">Сохранить доску</button></div></div>
-          <div class="moodboard-canvas" id="moodboard-canvas" aria-live="polite"></div>
-          <p class="moodboard-status" id="moodboard-status" role="status" aria-live="polite"></p>
+        <section class="contrast-checker" id="contrast-checker" hidden>
+          <div class="color-studio-toolbar"><div><h3>Проверка контраста</h3><p class="workspace-muted">Локальная проверка для обычного текста по порогу WCAG 4.5:1.</p></div></div>
+          <div class="contrast-controls"><label>Цвет текста <input id="contrast-foreground" type="color" value="#222222"></label><label>Цвет фона <input id="contrast-background" type="color" value="#ffffff"></label></div>
+          <p id="contrast-result" class="workspace-muted" role="status" aria-live="polite">Укажи цвета, чтобы увидеть результат.</p>
         </section>
-        <button id="moodboard-open" class="projects-new-button" type="button" hidden>Открыть Moodboard</button>
         <section class="project-chat" id="project-chat">
           <div class="project-chat-heading"><h3>Продолжить работу с ИИ</h3><p class="workspace-muted">Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.</p></div>
           <div class="project-chat-messages" id="project-chat-messages" aria-live="polite"></div>

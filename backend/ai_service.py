@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from io import BytesIO
 
 from PIL import Image, UnidentifiedImageError
@@ -94,6 +95,33 @@ def _chat_json(prompt: str, images: list[bytes] | None = None, **options) -> dic
             if attempt == 1:
                 raise
     raise ReferenceAnalysisError("Нейросеть не вернула корректный JSON.")
+
+
+def _explicit_board_color(message: str) -> str | None:
+    """Honor a plainly requested board color even if the model misses it."""
+    text = (message or "").casefold()
+    colors = (
+        (r"ч[её]рн\w*|\bblack\b", "#111111"),
+        (r"бел\w*|\bwhite\b", "#ffffff"),
+        (r"сер\w*|\bgray\b|\bgrey\b", "#808080"),
+        (r"красн\w*|\bred\b", "#e53935"),
+        (r"син\w*|голуб\w*|\bblue\b", "#2563eb"),
+        (r"зел[её]н\w*|\bgreen\b", "#16a34a"),
+        (r"ж[её]лт\w*|\byellow\b", "#facc15"),
+        (r"оранж\w*|\borange\b", "#f97316"),
+        (r"фиолет\w*|\bpurple\b", "#8b5cf6"),
+        (r"розов\w*|\bpink\b", "#ec4899"),
+        (r"коричнев\w*|\bbrown\b", "#8b5e3c"),
+    )
+    for pattern, hex_color in colors:
+        match = re.search(pattern, text)
+        if not match:
+            continue
+        prefix = text[max(0, match.start() - 24):match.start()]
+        if re.search(r"\bне\s+(?:(?:делай|используй|выбирай|крась|рисуй)\s+)?$", prefix):
+            continue
+        return hex_color
+    return None
 
 
 def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
@@ -595,7 +623,30 @@ def continue_project_work(
     reply = response.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         raise ReferenceAnalysisError("ИИ вернул пустой ответ. Попробуй уточнить пожелание.")
-    return reply.strip()[:4000]
+    raw_actions = response.get("board_actions", [])
+    actions = []
+    requested_color = _explicit_board_color(message)
+    if isinstance(raw_actions, list):
+        for action in raw_actions[:8]:
+            if not isinstance(action, dict) or action.get("type") not in {"note", "text", "circle", "rectangle", "line", "arrow"}:
+                continue
+            text = action.get("text", "")
+            fill = action.get("fill", "#f5eee6")
+            if not isinstance(text, str) or not isinstance(fill, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", fill):
+                continue
+            clean_action = {"type": action["type"], "text": text[:300], "fill": fill}
+            for key in ("x", "y"):
+                value = action.get(key, 0)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    clean_action[key] = max(-500, min(500, round(value)))
+            for key in ("width", "height"):
+                value = action.get(key, 180 if action["type"] in {"circle", "line", "arrow"} else 240)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    clean_action[key] = max(60, min(600, round(value)))
+            if requested_color:
+                clean_action["fill"] = requested_color
+            actions.append(clean_action)
+    return {"reply": reply.strip()[:4000], "board_actions": actions}
 
 
 def generate_text_only_analysis(

@@ -1490,7 +1490,9 @@ function renderMoodboard() {
   const canvas = document.querySelector("#moodboard-canvas");
   canvas.replaceChildren();
   currentMoodboardItems.forEach((item, index) => {
+    if (!item.id) item.id = `card-${crypto.randomUUID()}`;
     const card = createElement("article", `moodboard-card${item.type === "note" ? " moodboard-note" : ""}`);
+    card.dataset.itemId = item.id;
     card.draggable = true;
     card.style.setProperty("--card-color", item.color || "#fff4e8");
     card.addEventListener("dragstart", (event) => {
@@ -1731,9 +1733,6 @@ async function openProjectWorkspace(projectId) {
     currentMoodboardItems = Array.isArray(moodboardArtifact?.payload?.items)
       ? moodboardArtifact.payload.items.filter((item) => item.type === "note" || currentMoodboardAssets.some((asset) => asset.id === item.asset_id))
       : currentMoodboardAssets.map((asset) => ({ type: "reference", asset_id: asset.id, color: "#fff4e8" }));
-    document.querySelector("#moodboard-open").hidden = project.mode !== "pro";
-    document.querySelector("#moodboard-editor").hidden = true;
-    document.querySelector("#moodboard-status").textContent = "";
     const paletteArtifact = artifacts.find((artifact) => artifact.kind === "palette");
     const analysisArtifact = artifacts.find((artifact) => artifact.kind === "analysis");
     currentPaletteArtifactId = paletteArtifact?.id || null;
@@ -1741,6 +1740,7 @@ async function openProjectWorkspace(projectId) {
       ? paletteArtifact.payload.colors
       : (analysisArtifact?.payload?.color_palette || []).map((item) => ({ name: item.color || "", hex: item.hex || "#777777", usage: item.usage || "" }));
     document.querySelector("#color-studio").hidden = project.mode !== "pro";
+    document.querySelector("#contrast-checker").hidden = project.mode !== "pro";
     document.querySelector("#color-studio-status").textContent = "";
     renderColorStudio();
     const typographyArtifact = artifacts.find((artifact) => artifact.kind === "typography");
@@ -1927,16 +1927,27 @@ async function createProject(event) {
 navProjectsLink.addEventListener("click", (event) => { event.preventDefault(); showProjectsView(); });
 navSettingsLink.addEventListener("click", (event) => { event.preventDefault(); showSettingsView(); });
 document.querySelector("#projects-back-button").addEventListener("click", renderProjects);
-document.querySelector("#moodboard-open").addEventListener("click", () => {
-  document.querySelector("#moodboard-editor").hidden = false;
-  document.querySelector("#moodboard-open").hidden = true;
-  renderMoodboard();
-});
-document.querySelector("#moodboard-add-note").addEventListener("click", () => {
-  currentMoodboardItems.push({ type: "note", text: "", color: "#fff4e8" });
-  renderMoodboard();
-});
-document.querySelector("#moodboard-save").addEventListener("click", saveMoodboard);
+async function updateContrastCheck() {
+  const foreground = document.querySelector("#contrast-foreground").value;
+  const background = document.querySelector("#contrast-background").value;
+  const result = document.querySelector("#contrast-result");
+  try {
+    const response = await fetch("/api/projects/checks/contrast", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ foreground, background }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Проверка недоступна.");
+    const data = payload.data;
+    result.textContent = data.status === "insufficient_data" ? data.message : `${data.ratio}:1 · ${data.message}`;
+    result.dataset.status = data.status;
+  } catch (error) {
+    result.textContent = error.message || "Проверка недоступна.";
+    result.dataset.status = "error";
+  }
+}
+document.querySelector("#contrast-foreground").addEventListener("input", updateContrastCheck);
+document.querySelector("#contrast-background").addEventListener("input", updateContrastCheck);
 document.querySelector("#color-studio-add").addEventListener("click", () => {
   if (currentPalette.length >= 24) return;
   currentPalette.push({ name: "", hex: "#777777", usage: "" });

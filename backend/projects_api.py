@@ -15,6 +15,27 @@ from .projects import ProjectValidationError
 projects_bp = Blueprint("designity_projects", __name__)
 
 
+def _contrast_ratio(first: str, second: str) -> float:
+    """WCAG contrast ratio for two validated six digit HEX colors."""
+    def luminance(value):
+        channels = [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]
+        return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear))
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+@projects_bp.post("/api/projects/checks/contrast")
+def check_contrast():
+    payload = request.get_json(silent=True) or {}
+    foreground, background = payload.get("foreground"), payload.get("background")
+    pattern = r"#[0-9a-fA-F]{6}"
+    if not isinstance(foreground, str) or not re.fullmatch(pattern, foreground) or not isinstance(background, str) or not re.fullmatch(pattern, background):
+        return jsonify({"success": True, "data": {"status": "insufficient_data", "message": "Укажи оба цвета в формате HEX."}})
+    ratio = _contrast_ratio(foreground, background)
+    return jsonify({"success": True, "data": {"status": "pass" if ratio >= 4.5 else "attention", "ratio": round(ratio, 2), "threshold": 4.5, "foreground": foreground, "background": background, "message": "Контраст достаточен для обычного текста." if ratio >= 4.5 else "Контраст ниже 4.5:1. Затемни текст или осветли фон." if ratio < 4.5 else ""}})
+
+
 def _repository():
     return current_app.extensions["project_repository"]
 
@@ -97,6 +118,7 @@ def continue_project(project_id):
     palette = next((item["payload"].get("colors", []) for item in reversed(artifacts) if item["kind"] == "palette"), None)
     typography = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "typography"), None)
     moodboard = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "moodboard"), {})
+    design_board = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "design_board"), {})
     conversation_artifact = next((item for item in reversed(artifacts) if item["kind"] == "conversation"), None)
     conversation = conversation_artifact.get("payload", {}) if conversation_artifact else {}
     history = conversation.get("messages", []) if isinstance(conversation, dict) else []
@@ -136,9 +158,24 @@ def continue_project(project_id):
     if prepared_image:
         model_images.append(prepared_image)
 
+    board_elements = design_board.get("elements", []) if isinstance(design_board, dict) else []
+    board_summary = [
+        {
+            "type": item.get("type"),
+            "text": str(item.get("text", ""))[:160],
+            "x": item.get("x", 0),
+            "y": item.get("y", 0),
+            "width": item.get("width", 0),
+            "height": item.get("height", 0),
+            "color": item.get("backgroundColor") or item.get("strokeColor"),
+        }
+        for item in board_elements[:30]
+        if isinstance(item, dict) and not item.get("isDeleted")
+    ] if isinstance(board_elements, list) else []
     context = {
         "palette": palette if palette is not None else analysis.get("color_palette", []),
         "typography": typography if typography is not None else analysis.get("typography", {}),
+        "design_board": board_summary,
         "moodboard_notes": [
             item.get("text", "") for item in (moodboard.get("items", []) if isinstance(moodboard, dict) else [])
             if isinstance(item, dict) and item.get("type") == "note"
@@ -154,6 +191,11 @@ def continue_project(project_id):
     except ReferenceAnalysisError as exc:
         return jsonify({"success": False, "error": str(exc)}), 502
 
+    if isinstance(reply, dict):
+        board_actions = reply.get("board_actions", [])
+        assistant_reply = reply.get("reply", "")
+    else:  # compatibility with existing mocked providers and stored integrations
+        board_actions, assistant_reply = [], str(reply)
     image_asset_id = None
     if image_bytes and uploaded_image:
         safe_name = secure_filename(uploaded_image.filename) or "iteration-image"
@@ -173,7 +215,7 @@ def continue_project(project_id):
     messages = [item for item in history if isinstance(item, dict)][-22:]
     messages.extend([
         {"role": "user", "content": message, "image_asset_id": image_asset_id},
-        {"role": "assistant", "content": reply},
+        {"role": "assistant", "content": assistant_reply, "board_actions": board_actions},
     ])
     payload = {"messages": messages[-24:]}
     if conversation_artifact:
@@ -189,7 +231,7 @@ def continue_project(project_id):
         )
     if saved is None:
         return jsonify({"success": False, "error": "Не удалось сохранить диалог проекта."}), 404
-    return jsonify({"success": True, "data": {"messages": payload["messages"], "image_asset_id": image_asset_id}}), 200
+    return jsonify({"success": True, "data": {"messages": payload["messages"], "image_asset_id": image_asset_id, "board_actions": board_actions}}), 200
 
 
 @projects_bp.patch("/api/projects/<project_id>")
@@ -311,16 +353,16 @@ def delete_project_asset(project_id, asset_id):
 def save_project_artifact(project_id):
     payload = request.get_json(silent=True) or {}
     kind = payload.get("kind")
-    if kind not in {"analysis", "brief", "moodboard", "palette", "typography", "reference_link"}:
+    if kind not in {"analysis", "brief", "moodboard", "design_board", "palette", "typography", "reference_link"}:
         return jsonify({"success": False, "error": "Недопустимый тип материала проекта."}), 400
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
-    if kind in {"moodboard", "palette", "typography"}:
+    if kind in {"moodboard", "design_board", "palette", "typography"}:
         project = _repository().get(project_id)
         if project is None:
             return jsonify({"success": False, "error": "Проект не найден."}), 404
-        if project.get("mode") != "pro":
+        if kind != "design_board" and project.get("mode") != "pro":
             return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
     if kind == "palette":
         validation_error = _validate_palette(artifact_payload)
@@ -330,6 +372,9 @@ def save_project_artifact(project_id):
         validation_error = _validate_typography(artifact_payload)
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
+    if kind == "design_board":
+        if len(json.dumps(artifact_payload, ensure_ascii=False)) > 80_000_000:
+            return jsonify({"success": False, "error": "Доска слишком большая для сохранения (максимум 80 МБ)."}), 413
     if kind == "moodboard":
         items = artifact_payload.get("items")
         if not isinstance(items, list) or len(items) > 100:
@@ -339,14 +384,24 @@ def save_project_artifact(project_id):
                 "SELECT id FROM project_assets WHERE project_id = ? AND kind = 'reference'", (project_id,)
             ).fetchall()}
         for item in items:
-            if not isinstance(item, dict) or item.get("type") not in {"reference", "note"}:
+            if not isinstance(item, dict) or item.get("type") not in {"reference", "note", "circle", "rectangle", "text", "stroke", "line", "arrow"}:
                 return jsonify({"success": False, "error": "Недопустимый элемент Moodboard."}), 400
+            item["id"] = item.get("id") if isinstance(item.get("id"), str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", item["id"]) else str(uuid.uuid4())
             if item["type"] == "reference" and item.get("asset_id") not in valid_assets:
                 return jsonify({"success": False, "error": "Референс не принадлежит этому проекту."}), 400
             if item["type"] == "note" and not isinstance(item.get("text"), str):
                 return jsonify({"success": False, "error": "Заметка должна быть текстом."}), 400
-            if item["type"] == "note":
-                item["text"] = item["text"][:1000]
+            if item["type"] in {"note", "text"} and not isinstance(item.get("text", ""), str):
+                return jsonify({"success": False, "error": "Текст карточки должен быть строкой."}), 400
+            if item["type"] in {"note", "text"}:
+                item["text"] = item.get("text", "")[:1000]
+            for coordinate in ("x", "y", "w", "h"):
+                if coordinate in item and (not isinstance(item[coordinate], (int, float)) or abs(item[coordinate]) > 1000000):
+                    return jsonify({"success": False, "error": "Некорректные размеры или координаты карточки."}), 400
+            if item["type"] == "stroke":
+                points = item.get("points")
+                if not isinstance(points, list) or not 2 <= len(points) <= 500 or any(not isinstance(point, list) or len(point) != 2 or any(not isinstance(value, (int, float)) or abs(value) > 1000000 for value in point) for point in points) or not isinstance(item.get("fill"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item["fill"]):
+                    return jsonify({"success": False, "error": "Некорректные данные линии кисти."}), 400
             if not isinstance(item.get("color", "#fff4e8"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item.get("color", "#fff4e8")):
                 return jsonify({"success": False, "error": "Цвет карточки должен быть HEX-кодом."}), 400
     if kind == "reference_link":
@@ -387,10 +442,21 @@ def update_project_artifact(project_id, artifact_id):
     payload = request.get_json(silent=True) or {}
     kind = payload.get("kind")
     board = payload.get("payload")
-    if kind not in {"moodboard", "palette", "typography"}:
-        return jsonify({"success": False, "error": "Можно обновить только Moodboard или инструменты студии."}), 400
-    if project.get("mode") != "pro":
+    if kind not in {"moodboard", "design_board", "palette", "typography"}:
+        return jsonify({"success": False, "error": "Недопустимый тип данных доски."}), 400
+    if kind != "design_board" and project.get("mode") != "pro":
         return jsonify({"success": False, "error": "Инструменты доступны в Pro-проектах."}), 400
+    if kind == "design_board":
+        if not isinstance(board, dict) or len(json.dumps(board, ensure_ascii=False)) > 80_000_000:
+            return jsonify({"success": False, "error": "Некорректная или слишком большая доска (максимум 80 МБ)."}), 400
+        saved = _repository().update_artifact(
+            project_id, artifact_id,
+            payload=json.dumps(board, ensure_ascii=False, separators=(",", ":")), kind=kind,
+        )
+        if saved is None:
+            return jsonify({"success": False, "error": "Доска не найдена."}), 404
+        saved["payload"] = board
+        return jsonify({"success": True, "data": saved}), 200
     if kind == "palette":
         validation_error = _validate_palette(board)
         if validation_error:
@@ -423,14 +489,24 @@ def update_project_artifact(project_id, artifact_id):
             "SELECT id FROM project_assets WHERE project_id = ? AND kind = 'reference'", (project_id,)
         ).fetchall()}
     for item in items:
-        if not isinstance(item, dict) or item.get("type") not in {"reference", "note"}:
+        if not isinstance(item, dict) or item.get("type") not in {"reference", "note", "circle", "rectangle", "text", "stroke", "line", "arrow"}:
             return jsonify({"success": False, "error": "Недопустимый элемент Moodboard."}), 400
+        item["id"] = item.get("id") if isinstance(item.get("id"), str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", item["id"]) else str(uuid.uuid4())
         if item["type"] == "reference" and item.get("asset_id") not in valid_assets:
             return jsonify({"success": False, "error": "Референс не принадлежит этому проекту."}), 400
-        if item["type"] == "note" and not isinstance(item.get("text"), str):
-            return jsonify({"success": False, "error": "Заметка должна быть текстом."}), 400
-        if item["type"] == "note":
-            item["text"] = item["text"][:1000]
+        if item["type"] in {"note", "text"} and not isinstance(item.get("text", ""), str):
+            return jsonify({"success": False, "error": "Текст карточки должен быть строкой."}), 400
+        if item["type"] in {"note", "text"}:
+            item["text"] = item.get("text", "")[:1000]
+        for coordinate in ("x", "y", "w", "h"):
+            if coordinate in item and (not isinstance(item[coordinate], (int, float)) or abs(item[coordinate]) > 1000000):
+                return jsonify({"success": False, "error": "Некорректные размеры или координаты карточки."}), 400
+        if item["type"] == "stroke":
+            points = item.get("points")
+            if not isinstance(points, list) or not 2 <= len(points) <= 500 or any(not isinstance(point, list) or len(point) != 2 or any(not isinstance(value, (int, float)) or abs(value) > 1000000 for value in point) for point in points):
+                return jsonify({"success": False, "error": "Некорректные данные линии кисти."}), 400
+            if not isinstance(item.get("fill"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item["fill"]):
+                return jsonify({"success": False, "error": "Некорректный цвет линии кисти."}), 400
         if not isinstance(item.get("color", "#fff4e8"), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", item.get("color", "#fff4e8")):
             return jsonify({"success": False, "error": "Цвет карточки должен быть HEX-кодом."}), 400
         item["color"] = item.get("color", "#fff4e8")

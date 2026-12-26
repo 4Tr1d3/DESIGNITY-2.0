@@ -391,7 +391,7 @@ class BriefTests(unittest.TestCase):
 
     def test_project_continuation_uses_history_and_attached_updated_image(self):
         project = {"name": "Тест", "mode": "quick", "description": "Постер"}
-        response = {"reply": "Сохранил композицию и добавил новый акцент."}
+        response = {"reply": "Сохранил композицию и добавил новый акцент.", "board_actions": [{"type": "note", "text": "Усилить акцент", "fill": "#f5eee6"}]}
         with patch("backend.ai_service.chat", return_value=json.dumps(response, ensure_ascii=False)) as mock_chat:
             reply = continue_project_work(
                 project=project,
@@ -402,7 +402,8 @@ class BriefTests(unittest.TestCase):
                 user_message="Поменял фон на тёмный, проверь контраст",
                 images=[b"original", b"updated"],
             )
-        self.assertIn("новый акцент", reply)
+        self.assertIn("новый акцент", reply["reply"])
+        self.assertEqual(reply["board_actions"][0]["type"], "note")
         prompt = mock_chat.call_args.args[0]
         self.assertIn("Светлый постер", prompt)
         self.assertIn("Сделай минималистично", prompt)

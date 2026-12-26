@@ -77,6 +77,13 @@ def create_project():
     return send_from_directory(FRONTEND_DIR / "html", "create-project.html")
 
 
+@app.get("/board")
+@app.get("/board.html")
+def project_board():
+    """Dedicated project design board."""
+    return send_from_directory(FRONTEND_DIR / "html", "board.html")
+
+
 @app.get("/css/<path:filename>")
 def frontend_css(filename):
     return send_from_directory(FRONTEND_DIR / "css", filename)

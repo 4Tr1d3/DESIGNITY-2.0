@@ -7,12 +7,13 @@ import logging
 import re
 from io import BytesIO
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageDraw, UnidentifiedImageError
 
 from .ollama_client import OllamaClientError, chat
 from .prompts import (
     build_analysis_merge_prompt,
     build_brief_prompt,
+    build_quick_prompt,
     build_project_followup_prompt,
     build_reference_analysis_prompt,
 )
@@ -21,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 MIN_IMAGES = 2
 MAX_IMAGES = 10
+MAX_QUICK_REFERENCES = 3
+MAX_QUICK_OBJECT_IMAGES = 1
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_IMAGE_SIDE = 1600
@@ -32,6 +35,95 @@ MERGE_NUM_PREDICT = 2800
 
 class ReferenceAnalysisError(Exception):
     """Понятная ошибка обработки референсов или генерации брифа."""
+
+
+def _quick_text(value: object, limit: int = 320) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def _normalize_quick_payload(payload: dict, reference_count: int, language: str) -> dict:
+    """Validate the Quick contract and remove empty, repeated, or vague advice."""
+    generic = re.compile(r"^(сделать|выглядеть|добавить|улучшить|сделать более|make it|add|improve|make more)\s+(красив|современ|привлекатель|стильно|beautiful|modern|attractive|stylish)\w*[.! ]*$", re.I)
+
+    def clean_list(value: object, limit: int = 5) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        result, seen = [], set()
+        for item in value:
+            text = _quick_text(item, 240)
+            key = re.sub(r"\W+", " ", text.casefold()).strip()
+            if not text or not key or key in seen or generic.match(text):
+                continue
+            seen.add(key)
+            result.append(text)
+            if len(result) >= limit:
+                break
+        return result
+
+    directions = []
+    seen_titles = set()
+    source_to_clean_index = {}
+    raw_directions = payload.get("directions") if isinstance(payload.get("directions"), list) else []
+    for source_index, raw in enumerate(raw_directions[:3], start=1):
+        if not isinstance(raw, dict):
+            continue
+        title = _quick_text(raw.get("title"), 100)
+        title_key = title.casefold()
+        changes, seen_changes = [], set()
+        raw_changes = raw.get("changes") if isinstance(raw.get("changes"), list) else []
+        for change in raw_changes[:6]:
+            if not isinstance(change, dict):
+                continue
+            area = _quick_text(change.get("area"), 100)
+            action = _quick_text(change.get("action"), 280)
+            reason = _quick_text(change.get("reason"), 280)
+            key = re.sub(r"\W+", " ", f"{area} {action}".casefold()).strip()
+            if not area or not action or not reason or not key or key in seen_changes or generic.match(action):
+                continue
+            seen_changes.add(key)
+            indices = change.get("reference_indices") if isinstance(change.get("reference_indices"), list) else []
+            changes.append({
+                "area": area,
+                "action": action,
+                "reason": reason,
+                "reference_indices": sorted({i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 1 <= i <= reference_count}),
+            })
+            if len(changes) == 4:
+                break
+        if not title or not title_key or title_key in seen_titles or not _quick_text(raw.get("concept"), 280) or len(changes) < 2:
+            continue
+        seen_titles.add(title_key)
+        source_to_clean_index[source_index] = len(directions) + 1
+        directions.append({
+            "title": title,
+            "concept": _quick_text(raw.get("concept"), 280),
+            "changes": changes,
+            "preserve": clean_list(raw.get("preserve"), 5),
+            "tradeoff": _quick_text(raw.get("tradeoff"), 240) or ("Not clearly identified from the supplied information." if language == "en" else "По имеющимся данным явный компромисс не выявлен."),
+        })
+
+    if len(directions) < 2:
+        raise ReferenceAnalysisError("Quick не смог сформировать минимум два направления с конкретными действиями. Уточните задачу и повторите анализ.")
+    recommended = payload.get("recommended_direction")
+    recommended = source_to_clean_index.get(recommended, 1) if isinstance(recommended, int) and not isinstance(recommended, bool) else 1
+    colors = []
+    for color in payload.get("color_suggestions", []) if isinstance(payload.get("color_suggestions"), list) else []:
+        if not isinstance(color, dict) or not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color.get("hex", ""))):
+            continue
+        colors.append({"name": _quick_text(color.get("name"), 80), "hex": color["hex"], "usage": _quick_text(color.get("usage"), 180)})
+        if len(colors) == 6:
+            break
+    return {
+        "summary": _quick_text(payload.get("object_summary"), 360),
+        "recommended_direction": recommended,
+        "recommended_reason": _quick_text(payload.get("recommended_reason"), 300),
+        "observations": clean_list(payload.get("observations")),
+        "style_keywords": clean_list(payload.get("style_keywords"), 6),
+        "directions": directions,
+        "recommendations": [item for item in (payload.get("recommendations") or []) if isinstance(item, dict) and _quick_text(item.get("recommendation")) and not generic.match(_quick_text(item.get("recommendation")))][:6] if isinstance(payload.get("recommendations"), list) else [],
+        "color_suggestions": colors,
+        "constraints": clean_list(payload.get("constraints")),
+    }
 
 
 def _extract_json(response_text: str) -> dict:
@@ -124,7 +216,7 @@ def _explicit_board_color(message: str) -> str | None:
     return None
 
 
-def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
+def _prepare_image(file_bytes: bytes, filename: str, *, max_side: int = MAX_IMAGE_SIDE) -> tuple[bytes, list[str]]:
     """Проверяет, нормализует изображение и извлекает реальные доминирующие цвета."""
     if not file_bytes:
         raise ReferenceAnalysisError(f"Файл {filename} пустой.")
@@ -167,8 +259,8 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
             if len(dominant_colors) == 5:
                 break
 
-        if max(image.size) > MAX_IMAGE_SIDE:
-            image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
+        if max(image.size) > max_side:
+            image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
 
         output = BytesIO()
         image.save(output, format="JPEG", quality=88, optimize=True)
@@ -180,6 +272,31 @@ def _prepare_image(file_bytes: bytes, filename: str) -> tuple[bytes, list[str]]:
         raise ReferenceAnalysisError(
             f"Не удалось прочитать или обработать изображение {filename}."
         ) from exc
+
+
+def _quick_contact_sheet(
+    objects: list[tuple[str, bytes]], references: list[tuple[str, bytes]],
+) -> bytes:
+    """Combine the one current object and up to three refs into a single compact image."""
+    cell_width = 256
+    cell_height = 256
+    header_height = 22
+    sheet = Image.new("RGB", (cell_width * 2, cell_height * 2), "#f4f0eb")
+    draw = ImageDraw.Draw(sheet)
+    tiles = [("CURRENT VERSION", objects[0][1])]
+    tiles.extend((f"REFERENCE {index}", image_bytes) for index, (_, image_bytes) in enumerate(references, start=1))
+    positions = [(0, 0), (cell_width, 0), (0, cell_height), (cell_width, cell_height)]
+    for (label, image_bytes), (left, top) in zip(tiles, positions):
+        draw.rectangle((left, top, left + cell_width - 1, top + cell_height - 1), fill="#f4f0eb", outline="#9a8d83", width=2)
+        draw.text((left + 10, top + 8), label, fill="#29231f")
+        source = Image.open(BytesIO(image_bytes)).convert("RGB")
+        source.thumbnail((cell_width - 16, cell_height - header_height - 12), Image.Resampling.LANCZOS)
+        x = left + (cell_width - source.width) // 2
+        y = top + header_height + (cell_height - header_height - source.height) // 2
+        sheet.paste(source, (x, y))
+    output = BytesIO()
+    sheet.save(output, format="JPEG", quality=86, optimize=True)
+    return output.getvalue()
 
 
 def _validate_analysis_shape(
@@ -340,11 +457,91 @@ def analyze_references(
         raise ReferenceAnalysisError("Необходимо загрузить изображения.")
     minimum_references = 1 if mode == "quick" else MIN_IMAGES
     if len(images) < minimum_references:
-        raise ReferenceAnalysisError("Для анализа необходимо загрузить минимум 2 изображения.")
+        minimum_text = "один референс" if mode == "quick" else "два изображения"
+        raise ReferenceAnalysisError(f"Для {mode.upper()} необходимо загрузить минимум {minimum_text}.")
+    if mode == "quick" and len(images) > MAX_QUICK_REFERENCES:
+        raise ReferenceAnalysisError(f"Для быстрого Quick-анализа добавьте не больше {MAX_QUICK_REFERENCES} референсов.")
+    if mode == "quick" and len(object_images) > MAX_QUICK_OBJECT_IMAGES:
+        raise ReferenceAnalysisError("Для быстрого Quick-анализа добавьте одно фото текущего варианта.")
     if len(images) > MAX_IMAGES:
         raise ReferenceAnalysisError("Можно загрузить максимум 10 изображений.")
     if len(object_images) > MAX_IMAGES:
         raise ReferenceAnalysisError("Можно загрузить максимум 10 фотографий объекта.")
+
+    if mode == "quick":
+        prepared_references = []
+        reference_palettes = []
+        reference_errors = []
+        for filename, raw_bytes in images:
+            try:
+                prepared, colors = _prepare_image(raw_bytes, filename, max_side=512)
+                prepared_references.append((filename, prepared))
+                reference_palettes.append(colors)
+            except ReferenceAnalysisError as exc:
+                reference_errors.append({"image_name": filename, "error": str(exc)})
+        prepared_objects = []
+        object_palettes = []
+        object_errors = []
+        for filename, raw_bytes in object_images:
+            try:
+                prepared, colors = _prepare_image(raw_bytes, filename, max_side=512)
+                prepared_objects.append((filename, prepared))
+                object_palettes.append(colors)
+            except ReferenceAnalysisError as exc:
+                object_errors.append({"image_name": filename, "error": str(exc)})
+        if not prepared_references:
+            details = " ".join(item["error"] for item in reference_errors)
+            raise ReferenceAnalysisError("Для Quick нужен минимум один корректный референс. " + details)
+        if not prepared_objects:
+            details = " ".join(item["error"] for item in object_errors)
+            raise ReferenceAnalysisError("Для Quick нужен минимум один корректный снимок исходного объекта. " + details)
+
+        quick_context = {
+            "task_and_constraints": user_description,
+            "object_image_count": len(prepared_objects),
+            "reference_images": [
+                {"reference_number": index, "filename": name, "extracted_colors": reference_palettes[index - 1]}
+                for index, (name, _) in enumerate(prepared_references, start=1)
+            ],
+            "object_images": [
+                {"object_number": index, "filename": name, "extracted_colors": object_palettes[index - 1]}
+                for index, (name, _) in enumerate(prepared_objects, start=1)
+            ],
+        }
+        quick_prompt = build_quick_prompt(quick_context, language)
+        contact_sheet = _quick_contact_sheet(prepared_objects, prepared_references)
+        try:
+            raw_quick = _chat_json(
+                quick_prompt,
+                images=[contact_sheet],
+                think=False,
+                num_predict=700,
+            )
+            normalized = _normalize_quick_payload(raw_quick, len(prepared_references), language)
+        except (OllamaClientError, ReferenceAnalysisError) as exc:
+            raise ReferenceAnalysisError(f"Не удалось завершить быстрый Quick-анализ. {exc}") from exc
+
+        result = _validate_analysis_shape(
+            {
+                "summary": normalized["summary"],
+                "style_keywords": normalized["style_keywords"],
+                "images_analysis": [{"image_name": name} for name, _ in prepared_references],
+            },
+            [(name, b"") for name, _ in prepared_references],
+            reference_palettes,
+            language,
+        )
+        result["object_analysis"] = {
+            "images": [
+                {"image_name": name, "colors": colors}
+                for (name, _), colors in zip(prepared_objects, object_palettes)
+            ],
+            **normalized,
+            "file_errors": reference_errors + object_errors,
+        }
+        if reference_errors or object_errors:
+            result["file_errors"] = reference_errors + object_errors
+        return result
 
     prepared_records: list[tuple[str, bytes, bytes, list[str]]] = []
     file_errors: list[dict[str, str]] = []
@@ -434,99 +631,6 @@ def analyze_references(
         result["images_analysis"] = combined_images
 
     result = _validate_analysis_shape(result, valid_images, palettes, language)
-    if mode == "quick":
-        prepared_objects = []
-        object_palettes = []
-        object_errors = []
-        for filename, raw_bytes in object_images:
-            try:
-                prepared, colors = _prepare_image(raw_bytes, filename)
-                prepared_objects.append((filename, prepared))
-                object_palettes.append(colors)
-            except ReferenceAnalysisError as exc:
-                object_errors.append({"image_name": filename, "error": str(exc)})
-        if not prepared_objects:
-            details = " ".join(item["error"] for item in object_errors)
-            raise ReferenceAnalysisError(
-                "Для Quick Mode требуется хотя бы одно корректное фото объекта. " + details
-            )
-
-        context = {
-            "description": user_description,
-            "object_images": [
-                {"image_name": name, "extracted_colors": colors}
-                for (name, _), colors in zip(prepared_objects, object_palettes)
-            ],
-            "reference_images": [
-                {
-                    "reference_number": index,
-                    "image_name": image.get("image_name"),
-                    "description": image.get("description"),
-                    "visual_style": image.get("visual_style"),
-                    "composition": image.get("composition"),
-                    "mood": image.get("mood"),
-                    "colors": image.get("colors", []),
-                }
-                for index, image in enumerate(result.get("images_analysis", []), start=1)
-            ],
-            "reference_analysis": {
-                "summary": result.get("summary"),
-                "common_features": result.get("common_features"),
-                "style_keywords": result.get("style_keywords"),
-                "design_recommendations": result.get("design_recommendations"),
-            },
-        }
-        quick_prompt = (
-            "Ты — универсальный визуальный консультант. Первые изображения — текущий вариант, следующие текстовые "
-            "данные описывают задачу; референсы уже проанализированы в контексте. Текущим вариантом может быть "
-            "предмет, упаковка, графика, интерфейс, одежда, пространство или другой визуальный результат. "
-            "Не предполагай тип объекта, если он неясен по изображению или контексту. Сначала опиши только видимые "
-            "наблюдения и отдели их от предположений. Сформируй 2–3 различающихся, реалистичных направления улучшения. "
-            "После сравнения выбери одно самое подходящее направление с учётом задачи и того, что важно сохранить; "
-            "верни его порядковый номер (начиная с 1) в recommended_direction и коротко объясни выбор в recommended_reason. "
-            "Для каждого направления укажи: название, общий замысел и список конкретных изменений; в каждом изменении "
-            "обозначь область (где), действие (что и как сделать), причину и номера референсов, которые послужили "
-            "визуальной опорой (нумерация с 1; пустой список, если опоры нет). Номер должен совпадать с reference_number "
-            "в описаниях референсов. Учитывай пожелания и то, что пользователь "
-            "просит сохранить. Не выдумывай размеры, бюджет, свойства материалов, технические ограничения или факты, "
-            "которых нельзя увидеть. Отмечай вопросы, которые нужно уточнить перед реализацией. Не создавай URL и "
-            "не утверждай, что предлагаемый результат уже визуализирован. Цветовые идеи можно дать как предложения, "
-            "не как точное измерение пикселей. Верни только JSON по схеме: {object_summary: string, "
-            "recommended_direction: number, recommended_reason: string, observations: "
-            "[string], directions: [{title: string, concept: string, changes: [{area: string, action: string, "
-            "reason: string, reference_indices: [number]}]}], recommendations: [{category: string, recommendation: "
-            "string, reason: string}], color_suggestions: [{name: string, hex: string, usage: string}], "
-            "constraints: [string]}. "
-            + f"Все текстовые поля JSON верни на {'English' if language == 'en' else 'русском языке'}. Контекст проекта и краткие результаты референсов: "
-            + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
-        )
-        try:
-            quick_payload = _chat_json(
-                quick_prompt,
-                images=[image for _, image in prepared_objects],
-                think=False,
-                num_predict=2200,
-            )
-        except (OllamaClientError, ReferenceAnalysisError) as exc:
-            raise ReferenceAnalysisError(
-                f"Не удалось сформировать рекомендации для объекта. {exc}"
-            ) from exc
-
-        result["object_analysis"] = {
-            "images": [
-                {"image_name": name, "colors": colors}
-                for (name, _), colors in zip(prepared_objects, object_palettes)
-            ],
-            "summary": str(quick_payload.get("object_summary") or ("No description was returned." if language == "en" else "Описание объекта не получено.")),
-            "recommended_direction": quick_payload.get("recommended_direction") if isinstance(quick_payload.get("recommended_direction"), int) else 1,
-            "recommended_reason": str(quick_payload.get("recommended_reason") or ("This direction best matches the stated task and preferences." if language == "en" else "Этот вариант лучше всего соответствует указанной задаче и пожеланиям.")),
-            "observations": quick_payload.get("observations") if isinstance(quick_payload.get("observations"), list) else [],
-            "directions": quick_payload.get("directions") if isinstance(quick_payload.get("directions"), list) else [],
-            "recommendations": quick_payload.get("recommendations") if isinstance(quick_payload.get("recommendations"), list) else [],
-            "color_suggestions": quick_payload.get("color_suggestions") if isinstance(quick_payload.get("color_suggestions"), list) else [],
-            "constraints": quick_payload.get("constraints") if isinstance(quick_payload.get("constraints"), list) else [],
-            "file_errors": object_errors,
-        }
     if file_errors:
         result["file_errors"] = file_errors
     logger.info("Анализ референсов успешно завершён.")
@@ -594,6 +698,7 @@ def continue_project_work(
     user_message: str,
     images: list[bytes] | None = None,
     language: str = "ru",
+    review_iteration: bool = False,
 ) -> str:
     """Continue a saved Quick/Pro project using its history and current design decisions."""
     message = str(user_message or "").strip()
@@ -610,6 +715,7 @@ def continue_project_work(
         user_message=message,
         language=language,
         has_new_image=bool(images),
+        review_iteration=review_iteration,
     )
     try:
         response = _chat_json(

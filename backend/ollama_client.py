@@ -14,6 +14,7 @@ DEFAULT_BASE_URL = "http://ollama:11434"
 DEFAULT_MODEL = "qwen3-vl:4b-instruct"
 DEFAULT_NUM_PREDICT = 5500
 DEFAULT_NUM_CTX = 24576
+DEFAULT_NUM_GPU = -1
 
 
 class OllamaClientError(RuntimeError):
@@ -39,6 +40,20 @@ def get_num_ctx() -> int:
     if value < 4096:
         logger.warning("OLLAMA_NUM_CTX=%s слишком мал; используется %s", value, DEFAULT_NUM_CTX)
         return DEFAULT_NUM_CTX
+    return value
+
+
+def get_num_gpu() -> int:
+    """Returns how many model layers Ollama should place on GPU; -1 is automatic."""
+    raw_value = os.getenv("OLLAMA_NUM_GPU", str(DEFAULT_NUM_GPU))
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        logger.warning("Некорректный OLLAMA_NUM_GPU=%r; используется автоматическое распределение", raw_value)
+        return DEFAULT_NUM_GPU
+    if value < -1:
+        logger.warning("OLLAMA_NUM_GPU=%s недопустим; используется автоматическое распределение", value)
+        return DEFAULT_NUM_GPU
     return value
 
 
@@ -72,6 +87,7 @@ def chat(
     timeout: tuple[int, int] = (10, 600),
     think: bool = False,
     num_predict: int = DEFAULT_NUM_PREDICT,
+    num_ctx: int | None = None,
 ) -> str:
     """Отправляет текст и необязательные изображения в локальную модель."""
     import base64
@@ -91,8 +107,9 @@ def chat(
         "format": "json",
         "options": {
             "temperature": 0.2,
-            "num_ctx": get_num_ctx(),
+            "num_ctx": num_ctx if isinstance(num_ctx, int) and num_ctx >= 4096 else get_num_ctx(),
             "num_predict": num_predict,
+            "num_gpu": get_num_gpu(),
         },
         "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
     }
@@ -103,12 +120,13 @@ def chat(
         ]
 
     logger.info(
-        "Ollama request: model=%s images=%d think=%s num_predict=%d num_ctx=%d format=%s",
+        "Ollama request: model=%s images=%d think=%s num_predict=%d num_ctx=%d num_gpu=%d format=%s",
         payload["model"],
         len(images or []),
         payload["think"],
         num_predict,
         payload["options"]["num_ctx"],
+        payload["options"]["num_gpu"],
         payload["format"],
     )
 

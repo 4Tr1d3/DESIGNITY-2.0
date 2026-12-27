@@ -175,28 +175,34 @@ class AnalysisTests(unittest.TestCase):
         self.assertTrue(result["color_palette"])
 
     def test_quick_mode_uses_object_images_and_returns_recommendations(self):
-        reference_response = {
-            "summary": "Светлый спокойный стиль",
-            "images_analysis": [{"description": "Референс"}],
-            "common_features": ["Светлая гамма"],
-            "style_keywords": ["спокойный"],
-            "design_recommendations": [],
-        }
         quick_response = {
             "object_summary": "Текущий вариант использует нейтральную палитру.",
             "recommended_direction": 1,
             "recommended_reason": "Лучше всего соответствует запросу на выразительность.",
             "observations": ["В центре композиции расположен основной объект."],
-            "directions": [{
-                "title": "Более выразительный акцент",
-                "concept": "Сохранить базовую композицию и усилить фокус.",
-                "changes": [{
-                    "area": "Центральная часть",
-                    "action": "Добавить контрастный цветовой акцент.",
-                    "reason": "В референсе 1 акцент направляет внимание.",
-                    "reference_indices": [1],
-                }],
-            }],
+            "style_keywords": ["спокойный", "выразительный"],
+            "directions": [
+                {
+                    "title": "Более выразительный акцент",
+                    "concept": "Сохранить базовую композицию и усилить фокус.",
+                    "changes": [
+                        {"area": "Центральная часть", "action": "Добавить контрастный цветовой акцент.", "reason": "В референсе 1 акцент направляет внимание.", "reference_indices": [1]},
+                        {"area": "Заголовок", "action": "Увеличить контраст заголовка с фоном.", "reason": "Заголовок станет заметнее.", "reference_indices": [1]},
+                    ],
+                    "preserve": ["Логотип"],
+                    "tradeoff": "Акцент может отвлечь от второстепенного текста.",
+                },
+                {
+                    "title": "Более спокойная подача",
+                    "concept": "Сохранить нейтральную основу и упорядочить акценты.",
+                    "changes": [
+                        {"area": "Фон", "action": "Оставить светлую нейтральную основу.", "reason": "Она поддерживает спокойный тон.", "reference_indices": [1]},
+                        {"area": "Подзаголовок", "action": "Отделить подзаголовок от основного текста отступом.", "reason": "Так проще читать блоки.", "reference_indices": []},
+                    ],
+                    "preserve": ["Логотип"],
+                    "tradeoff": "Вариант будет менее контрастным.",
+                },
+            ],
             "recommendations": [{
                 "category": "Цветовая палитра",
                 "recommendation": "Рассмотреть тёплый светлый оттенок.",
@@ -208,10 +214,7 @@ class AnalysisTests(unittest.TestCase):
 
         with patch(
             "backend.ai_service.chat",
-            side_effect=[
-                json.dumps(reference_response, ensure_ascii=False),
-                json.dumps(quick_response, ensure_ascii=False),
-            ],
+            return_value=json.dumps(quick_response, ensure_ascii=False),
         ) as chat_mock:
             result = analyze_references(
                 [("reference.png", make_png((230, 220, 205)))],
@@ -225,19 +228,30 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(result["object_analysis"]["recommended_reason"], quick_response["recommended_reason"])
         self.assertEqual(result["object_analysis"]["recommendations"][0]["category"], "Цветовая палитра")
         self.assertEqual(result["object_analysis"]["directions"][0]["changes"][0]["reference_indices"], [1])
-        self.assertEqual(chat_mock.call_count, 2)
-        self.assertEqual(len(chat_mock.call_args_list[1].args[1]), 1)
-        prompt = chat_mock.call_args_list[1].args[0]
-        self.assertIn("универсальный визуальный консультант", prompt)
+        self.assertEqual(chat_mock.call_count, 1)
+        self.assertEqual(len(chat_mock.call_args.args[1]), 1)
+        self.assertEqual(chat_mock.call_args.kwargs["num_predict"], 700)
+        with Image.open(BytesIO(chat_mock.call_args.args[1][0])) as contact_sheet:
+            self.assertEqual(contact_sheet.size, (512, 512))
+        prompt = chat_mock.call_args.args[0]
+        self.assertIn("контактная картинка", prompt)
         self.assertIn("Важно сохранить: логотип", prompt)
         self.assertIn('"reference_number":1', prompt)
-        self.assertIn("Номер должен совпадать", prompt)
         self.assertIn("recommended_direction", prompt)
 
     def test_quick_mode_requires_object_image(self):
         with self.assertRaisesRegex(ReferenceAnalysisError, "фото объекта"):
             analyze_references(
                 [("reference.png", make_png())], mode="quick"
+            )
+
+    def test_quick_mode_limits_reference_count_for_fast_path(self):
+        references = [(f"reference-{index}.png", make_png()) for index in range(4)]
+        with self.assertRaisesRegex(ReferenceAnalysisError, "не больше 3"):
+            analyze_references(
+                references,
+                object_images=[("object.png", make_png())],
+                mode="quick",
             )
 
     def test_less_than_two_images_is_rejected(self):

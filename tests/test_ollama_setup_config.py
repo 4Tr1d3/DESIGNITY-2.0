@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.ollama_client import DEFAULT_MODEL, get_num_ctx
+from backend.ollama_client import DEFAULT_MODEL, get_num_ctx, get_num_gpu
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,12 +38,19 @@ class OllamaSetupConfigTests(unittest.TestCase):
         compose = (ROOT / "compose.gpu.yaml").read_text(encoding="utf-8")
         self.assertIn("capabilities:", compose)
         self.assertIn("[gpu]", compose)
+        self.assertIn("OLLAMA_NUM_GPU: ${OLLAMA_NUM_GPU:-30}", compose)
 
     def test_num_ctx_can_be_overridden_and_invalid_value_falls_back(self):
         with patch.dict(os.environ, {"OLLAMA_NUM_CTX": "32768"}):
             self.assertEqual(get_num_ctx(), 32768)
         with patch.dict(os.environ, {"OLLAMA_NUM_CTX": "bad"}):
             self.assertEqual(get_num_ctx(), 24576)
+
+    def test_num_gpu_can_be_overridden_and_invalid_value_uses_automatic(self):
+        with patch.dict(os.environ, {"OLLAMA_NUM_GPU": "30"}):
+            self.assertEqual(get_num_gpu(), 30)
+        with patch.dict(os.environ, {"OLLAMA_NUM_GPU": "bad"}):
+            self.assertEqual(get_num_gpu(), -1)
 
 
 if __name__ == "__main__":

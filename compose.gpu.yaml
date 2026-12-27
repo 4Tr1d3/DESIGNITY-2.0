@@ -7,3 +7,7 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+  designity:
+    environment:
+      # For Qwen3-VL 4B (36 transformer blocks), keep a small CPU/RAM share.
+      OLLAMA_NUM_GPU: ${OLLAMA_NUM_GPU:-30}

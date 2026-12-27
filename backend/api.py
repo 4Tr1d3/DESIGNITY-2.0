@@ -47,8 +47,12 @@ def analyze():
         return jsonify({"success": False, "error": "mode должен быть quick или pro."}), 400
     if mode == "quick" and not object_uploaded:
         return jsonify({"success": False, "error": "Добавьте фотографию объекта для Quick Mode."}), 400
+    if mode == "quick" and len(object_uploaded) > 1:
+        return jsonify({"success": False, "error": "Для быстрого Quick-анализа добавьте одно фото текущего варианта."}), 400
     if mode == "quick" and not uploaded:
         return jsonify({"success": False, "error": "Добавьте хотя бы один визуальный референс."}), 400
+    if mode == "quick" and len(uploaded) > 3:
+        return jsonify({"success": False, "error": "Для быстрого Quick-анализа добавьте не больше 3 референсов."}), 400
     reference_urls = request.form.getlist("reference_urls")[:20]
     if mode == "pro" and uploaded and len(uploaded) < 2:
         return jsonify({"success": False, "error": "Добавьте минимум два изображения или запустите текстовый анализ без изображений."}), 400
@@ -63,10 +67,16 @@ def analyze():
         analysis_description = description
         if mode == "quick":
             context_type = (request.form.get("context_type") or "").strip()[:120]
+            context_audience = (request.form.get("context_audience") or "").strip()[:160]
+            context_use = (request.form.get("context_use") or "").strip()[:160]
             context_keep = (request.form.get("context_keep") or "").strip()[:300]
             context_parts = []
             if context_type:
                 context_parts.append(f"Тип: {context_type}")
+            if context_audience:
+                context_parts.append(f"Для кого: {context_audience}")
+            if context_use:
+                context_parts.append(f"Где будет использоваться: {context_use}")
             if description:
                 context_parts.append(f"Задача: {description}")
             if context_keep:
@@ -78,6 +88,14 @@ def analyze():
             result = analyze_references(
                 images, analysis_description, object_images=object_images, mode=mode, language=language
             )
+        if mode == "quick":
+            result["quick_context"] = {
+                "object_type": context_type,
+                "audience": context_audience,
+                "use_context": context_use,
+                "task": description,
+                "keep": context_keep,
+            }
         result["mode"] = mode
         return jsonify({"success": True, "data": result}), 200
     except ReferenceAnalysisError as exc:

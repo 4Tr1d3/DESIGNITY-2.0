@@ -109,6 +109,9 @@ def continue_project(project_id):
     language = (request.form.get("language") or "ru").strip().lower()
     if language not in {"ru", "en"}:
         language = "ru"
+    review_iteration = request.form.get("review_iteration") == "1"
+    if review_iteration and workspace["project"].get("mode") != "quick":
+        return jsonify({"success": False, "error": "Проверка итерации доступна в Quick-проектах."}), 400
     if not message or len(message) > 2000:
         return jsonify({"success": False, "error": "Напиши сообщение до 2000 символов."}), 400
 
@@ -119,6 +122,7 @@ def continue_project(project_id):
     typography = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "typography"), None)
     moodboard = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "moodboard"), {})
     design_board = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "design_board"), {})
+    quick_direction_artifact = next((item["payload"] for item in reversed(artifacts) if item["kind"] == "quick_direction"), None)
     conversation_artifact = next((item for item in reversed(artifacts) if item["kind"] == "conversation"), None)
     conversation = conversation_artifact.get("payload", {}) if conversation_artifact else {}
     history = conversation.get("messages", []) if isinstance(conversation, dict) else []
@@ -157,6 +161,10 @@ def continue_project(project_id):
                     pass
     if prepared_image:
         model_images.append(prepared_image)
+    if review_iteration and not prepared_image:
+        return jsonify({"success": False, "error": "Добавь обновлённое фото, чтобы сравнить его с исходником."}), 400
+    if review_iteration and len(model_images) < 2:
+        return jsonify({"success": False, "error": "Исходное фото проекта недоступно. Загрузить сравнение без него нельзя."}), 400
 
     board_elements = design_board.get("elements", []) if isinstance(design_board, dict) else []
     board_summary = [
@@ -175,6 +183,7 @@ def continue_project(project_id):
     context = {
         "palette": palette if palette is not None else analysis.get("color_palette", []),
         "typography": typography if typography is not None else analysis.get("typography", {}),
+        "selected_quick_direction": quick_direction_artifact.get("direction") if isinstance(quick_direction_artifact, dict) else None,
         "design_board": board_summary,
         "moodboard_notes": [
             item.get("text", "") for item in (moodboard.get("items", []) if isinstance(moodboard, dict) else [])
@@ -187,6 +196,7 @@ def continue_project(project_id):
             project_context=context, history=history, user_message=message,
             images=model_images or ([prepared_image] if prepared_image else None),
             language=language,
+            review_iteration=review_iteration,
         )
     except ReferenceAnalysisError as exc:
         return jsonify({"success": False, "error": str(exc)}), 502
@@ -353,11 +363,31 @@ def delete_project_asset(project_id, asset_id):
 def save_project_artifact(project_id):
     payload = request.get_json(silent=True) or {}
     kind = payload.get("kind")
-    if kind not in {"analysis", "brief", "moodboard", "design_board", "palette", "typography", "reference_link"}:
+    if kind not in {"analysis", "brief", "quick_direction", "moodboard", "design_board", "palette", "typography", "reference_link"}:
         return jsonify({"success": False, "error": "Недопустимый тип материала проекта."}), 400
     artifact_payload = payload.get("payload")
     if not isinstance(artifact_payload, dict):
         return jsonify({"success": False, "error": "payload должен быть JSON-объектом."}), 400
+    if kind == "quick_direction":
+        project = _repository().get(project_id)
+        direction = artifact_payload.get("direction")
+        changes = direction.get("changes") if isinstance(direction, dict) else None
+        if project is None:
+            return jsonify({"success": False, "error": "Проект не найден."}), 404
+        if project.get("mode") != "quick":
+            return jsonify({"success": False, "error": "Quick-направления можно сохранять только в Quick-проекты."}), 400
+        if (not isinstance(direction, dict) or not isinstance(direction.get("title"), str)
+                or not direction["title"].strip() or len(direction["title"]) > 100
+                or not isinstance(direction.get("concept"), str) or not direction["concept"].strip() or len(direction["concept"]) > 280
+                or not isinstance(changes, list) or not 1 <= len(changes) <= 4):
+            return jsonify({"success": False, "error": "Направление имеет некорректный формат."}), 400
+        for change in changes:
+            if (not isinstance(change, dict)
+                    or any(not isinstance(change.get(key), str) or not change[key].strip() or len(change[key]) > limit
+                           for key, limit in (("area", 100), ("action", 280), ("reason", 280)))):
+                return jsonify({"success": False, "error": "Изменения направления заполнены некорректно."}), 400
+        if len(json.dumps(artifact_payload, ensure_ascii=False)) > 12_000:
+            return jsonify({"success": False, "error": "Направление слишком большое для сохранения."}), 413
     if kind in {"moodboard", "design_board", "palette", "typography"}:
         project = _repository().get(project_id)
         if project is None:

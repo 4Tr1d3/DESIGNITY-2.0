@@ -40,6 +40,7 @@ class OllamaChatTests(unittest.TestCase):
         self.assertEqual(payload["format"], "json")
         self.assertEqual(payload["options"]["num_predict"], 1800)
         self.assertEqual(payload["options"]["num_ctx"], 24576)
+        self.assertIn("num_gpu", payload["options"])
 
         # Диагностические метрики не должны содержать prompt или изображения.
         # Они проверяются отдельным успешным вызовом ниже через logging.
@@ -52,9 +53,18 @@ class OllamaChatTests(unittest.TestCase):
             "done_reason": "stop",
         })
 
-        result = chat("Сформируй краткий JSON-бриф", num_predict=1800)
+        result = chat("Сформируй краткий JSON-бриф", num_predict=1800, num_ctx=4096)
 
         self.assertEqual(result, '{"concept":"Готово"}')
+        self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 4096)
+
+    @patch("backend.ollama_client.requests.post")
+    def test_chat_passes_requested_gpu_layer_count(self, post):
+        post.return_value = FakeResponse({"message": {"content": "ok"}, "done": True})
+        with patch.dict("os.environ", {"OLLAMA_NUM_GPU": "30"}):
+            chat("Ответь коротко")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["options"]["num_gpu"], 30)
 
 
     @patch("backend.ollama_client.requests.post")

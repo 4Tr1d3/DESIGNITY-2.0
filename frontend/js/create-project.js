@@ -19,7 +19,9 @@ const UI_TRANSLATIONS = {
   "Новый проект": "New project", "Все": "All", "Пока нет проектов": "No projects yet", "Создай проект в Quick или Pro — он появится здесь.": "Create a Quick or Pro project and it will appear here.", "Создать первый проект": "Create your first project",
   "СОЗДАТЬ ПРОЕКТ": "CREATE PROJECT", "Фото объекта, референсы и понятные рекомендации": "An image, references, and clear suggestions", "Профессиональный проект и инструменты дизайнера": "A professional project and designer tools",
   "Загрузи референсы": "Upload references", "и начни": "and start", "создавать": "creating", "ЧТО ХОЧЕШЬ ИЗМЕНИТЬ? (НЕОБЯЗАТЕЛЬНО)": "WHAT WOULD YOU LIKE TO CHANGE? (OPTIONAL)",
-  "Что это?": "What is it?", "(необязательно)": "(optional)", "Что важно сохранить?": "What should be preserved?", "ССЫЛКИ НА РЕФЕРЕНСЫ (НЕОБЯЗАТЕЛЬНО)": "REFERENCE LINKS (OPTIONAL)",
+  "Что это?": "What is it?", "Для кого это?": "Who is this for?", "Где будет использоваться?": "Where will it be used?", "(необязательно)": "(optional)", "Что важно сохранить?": "What should be preserved?", "ССЫЛКИ НА РЕФЕРЕНСЫ (НЕОБЯЗАТЕЛЬНО)": "REFERENCE LINKS (OPTIONAL)",
+  "Например: родители, посетители кафе, одногруппники": "For example: parents, café visitors, classmates", "Например: афиша в помещении или пост в соцсетях": "For example: a poster indoors or a social media post",
+  "Контекст задачи": "Task context", "Для кого": "Audience", "Где используют": "Where it will be used", "Задача": "Goal", "Что сохранить": "What to preserve",
   "ТЕКУЩИЙ ВАРИАНТ": "CURRENT VERSION", "Добавь текущий вариант": "Add the current version", "ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ": "VISUAL REFERENCES", "РЕФЕРЕНСЫ ДЛЯ ПРОЕКТА": "PROJECT REFERENCES", "Запустить анализ референсов": "Analyze references", "Проанализировать объект": "Analyze current version",
   "ПЕРСОНАЛЬНОЕ ПРОСТРАНСТВО": "PERSONAL SPACE", "Настройки Designity": "Designity settings", "Настрой приложение под свою работу.": "Set up Designity for the way you work.",
   "Внешний вид": "Appearance", "Выбери тему приложения.": "Choose the app theme.", "Тема": "Theme", "Тёмная": "Dark", "Светлая": "Light",
@@ -31,8 +33,9 @@ const UI_TRANSLATIONS = {
   "Удалить": "Remove", "Сохранить": "Save", "Отмена": "Cancel", "Закрыть": "Close", "Создать": "Create", "Источники": "Sources",
   "Навигация": "Navigation", "Фильтр по режиму": "Filter by mode", "Режим создания проекта": "Project creation mode",
   "Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить.": "Show your current version and references. Designity will suggest improvement directions and explain what to change and why.",
+  "Покажи текущий вариант и референсы, своими словами опиши задачу. При желании укажи, для кого и где будет использоваться материал. Designity предложит направления изменений и объяснит свой выбор.": "Show your current version and references, and describe the task in your own words. Optionally say who it is for and where it will be used. Designity will suggest changes and explain its recommendation.",
   "Загрузи 2–10 референсов или, если изображений нет, опиши проект и добавь ссылки для текстового предварительного направления. Содержимое сайтов по ссылкам ИИ не открывает.": "Upload 2–10 references, or describe the project and add links to get a preliminary text direction. AI does not open linked websites.",
-  "Добавь идеи и примеры стиля, который тебе нравится.": "Add ideas and examples of styles you like.", "Собери изображения, которые задают визуальное направление проекта.": "Collect images that set the project's visual direction.",
+  "Добавь идеи и примеры стиля, который тебе нравится.": "Add ideas and examples of styles you like.", "Добавь 1–3 примера стиля, который тебе нравится.": "Add 1–3 examples of a style you like.", "Собери изображения, которые задают визуальное направление проекта.": "Collect images that set the project's visual direction.",
   "Загрузи фото, макет или скриншот того, что хочешь улучшить. Можно добавить несколько изображений.": "Upload a photo, mockup, or screenshot of what you want to improve. You can add several images.",
   "Добавь 2–10 изображений. Если их пока нет, укажи описание проекта или ссылки — получишь предварительный анализ по тексту.": "Add 2–10 images. If you have none, enter a project description or links to get a preliminary text analysis.",
   "Добавь ссылки на Pinterest, Behance или другие источники — по одной на строку. Они сохранятся в материалах Pro-проекта.": "Add Pinterest, Behance, or other source links, one per line. They will be saved with the Pro project.",
@@ -63,7 +66,9 @@ const UI_TRANSLATIONS = {
   "Удалить проект": "Delete project", "Удалить проект вместе со всеми файлами и материалами?": "Delete this project with all its files and materials?", "Color Studio": "Color Studio", "Настрой палитру проекта и сохрани её вместе с материалами.": "Adjust the project palette and save it with project materials.", "Добавить цвет": "Add color", "Сохранить палитру": "Save palette", "Палитра сохранена в проекте.": "Palette saved to project.", "Цвета извлечены из анализа проекта.": "Colors loaded from the project analysis.", "Нет цветов для палитры. Добавь цвет вручную.": "No palette colors yet. Add a color.", "Цвет": "Color", "Цвет без названия": "Unnamed color", "Применение цвета": "Color use", "Удалить цвет": "Remove color", "Не удалось сохранить палитру.": "Could not save palette.",
   "Typography Studio": "Typography Studio", "Настрой иерархию текста и сохрани систему для проекта.": "Tune the text hierarchy and save it with the project.", "Сохранить типографику": "Save typography", "Направление и рекомендации": "Direction and recommendations", "Например: выразительный заголовок, спокойный основной текст, хорошая читаемость": "For example: expressive headings, calm body text, high readability", "Заголовок проекта": "Project heading", "Пример основного текста для проверки читаемости и иерархии.": "Sample body text to check readability and hierarchy.", "АКЦЕНТ · 01": "ACCENT · 01", "Заголовок": "Heading", "Основной текст": "Body text", "Акцент": "Accent", "Шрифт": "Font", "Размер": "Size", "Типографика сохранена в проекте.": "Typography saved to project.", "Не удалось сохранить типографику.": "Could not save typography.", "Типографика из анализа": "Typography from analysis", "Материалы проекта учтены в брифе.": "Project tools were applied to the brief.", "Цвета, типографика и заметки Moodboard": "Palette, typography, and Moodboard notes",
   "Продолжить проект в Pro": "Continue this project in Pro", "Переводим Quick-проект в Pro…": "Opening the Quick project in Pro…", "Проект открыт в Pro. Все фото, анализы и материалы сохранены.": "Project opened in Pro. Its images, analyses, and materials are preserved.",
-  "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached image", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You"
+  "Оставить:": "Preserve:", "Компромисс:": "Trade-off:", "Сохранить направление": "Save direction", "Направление сохранено": "Direction saved", "Не удалось сохранить направление.": "Could not save direction.", "Продолжить с этим вариантом": "Continue with this direction", "Продолжи работу с направлением": "Continue working with direction", "Сохрани ограничения и не начинай анализ заново.": "Keep the constraints and do not restart the analysis.",
+  "Последний выбранный вариант": "Most recently selected direction", "Сравни обновлённый вариант с исходником и выбранным направлением.": "Compare the updated version with the original and selected direction.",
+  "Продолжить работу с ИИ": "Continue with AI", "Напиши, что изменилось или что нужно поправить. ИИ продолжит с учётом анализа, брифа и сохранённых решений проекта.": "Describe what changed or what to adjust. AI will continue using the project's analysis, brief, and saved decisions.", "Например: я поменял цвет фона, предложи новый акцент и проверь контраст": "For example: I changed the background color; suggest a new accent and check contrast", "Добавить обновлённое фото": "Attach an updated image", "Продолжить": "Continue", "Проверить обновление": "Review update", "Проверка итерации доступна в Quick-проектах.": "Iteration review is available in Quick projects.", "Добавь обновлённое фото, чтобы сравнить его с исходником.": "Attach an updated image to compare it with the original.", "Проверяем обновление относительно исходника и выбранного направления…": "Comparing the update with the original and selected direction…", "Напиши пожелание, чтобы продолжить работу.": "Describe what you want to continue.", "ИИ продолжает работу над проектом…": "AI is continuing the project…", "Прикреплённое фото": "Attached photo", "История продолжения появится здесь после первого сообщения.": "Project conversation will appear here after your first message.", "Фото с обновлением": "Updated photo", "Ты": "You"
 };
 const REVERSE_TRANSLATIONS = Object.fromEntries(Object.entries(UI_TRANSLATIONS).map(([ru, en]) => [en, ru]));
 
@@ -134,6 +139,8 @@ applyLanguage();
 
 const MIN_IMAGES = 2;
 const MAX_IMAGES = 10;
+const MAX_QUICK_REFERENCES = 3;
+const MAX_QUICK_OBJECT_IMAGES = 1;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -174,13 +181,13 @@ function updateCreationModeUI() {
   document.querySelector("#quick-object-group").hidden = !isQuick;
   document.querySelector("#reference-label").textContent = translateText(isQuick ? "ВИЗУАЛЬНЫЕ РЕФЕРЕНСЫ" : "РЕФЕРЕНСЫ ДЛЯ ПРОЕКТА");
   document.querySelector("#reference-help").textContent = isQuick
-    ? translateText("Добавь идеи и примеры стиля, который тебе нравится.")
+    ? translateText("Добавь 1–3 примера стиля, который тебе нравится.")
     : translateText("Добавь 2–10 изображений. Если их пока нет, укажи описание проекта или ссылки — получишь предварительный анализ по тексту.");
   analyzeButton.textContent = translateText(isQuick ? "Проанализировать объект" : "Запустить анализ референсов");
   document.querySelector("#quick-context-fields").hidden = !isQuick;
   document.querySelector("#pro-reference-links").hidden = isQuick;
   creationModeDescription.textContent = translateText(isQuick
-    ? "Покажи текущий вариант и референсы. Designity предложит несколько направлений улучшения и объяснит, что, как и где можно изменить."
+    ? "Покажи текущий вариант и референсы, своими словами опиши задачу. При желании укажи, для кого и где будет использоваться материал. Designity предложит направления изменений и объяснит свой выбор."
     : "Загрузи 2–10 референсов или, если изображений нет, опиши проект и добавь ссылки для текстового предварительного направления. Содержимое сайтов по ссылкам ИИ не открывает.");
   updateAnalyzeButtonState();
 }
@@ -193,7 +200,7 @@ function syncInputFiles() {
 
 function updateAnalyzeButtonState() {
   const enoughReferences = activeCreationMode === "quick"
-    ? selectedImages.length >= 1
+    ? selectedImages.length >= 1 && selectedImages.length <= MAX_QUICK_REFERENCES
     : selectedImages.length >= MIN_IMAGES || (
       selectedImages.length === 0 && (
         Boolean(descriptionInput.value.trim())
@@ -237,7 +244,7 @@ function addObjectFiles(files) {
   for (const file of Array.from(files)) {
     if (!ALLOWED_TYPES.includes(file.type)) rejected.push(`${file.name}: используйте JPG, PNG или WEBP`);
     else if (file.size > MAX_FILE_SIZE) rejected.push(`${file.name}: размер больше 10 МБ`);
-    else if (selectedObjectImages.length >= MAX_IMAGES) rejected.push(`${file.name}: максимум ${MAX_IMAGES} фото объекта`);
+    else if (selectedObjectImages.length >= MAX_QUICK_OBJECT_IMAGES) rejected.push(`${file.name}: добавь только одно фото текущего варианта`);
     else if (!selectedObjectImages.some((item) => item.name === file.name && item.size === file.size)) selectedObjectImages.push(file);
   }
   renderObjectFiles();
@@ -341,6 +348,7 @@ function addFiles(files) {
   const rejected = [];
 
   incoming.forEach((file) => {
+    const imageLimit = activeCreationMode === "quick" ? MAX_QUICK_REFERENCES : MAX_IMAGES;
     if (!ALLOWED_TYPES.includes(file.type)) {
       const error = "Неподдерживаемый формат. Используйте JPG, PNG или WEBP";
       rejected.push(`${file.name}: ${error}`);
@@ -355,8 +363,10 @@ function addFiles(files) {
       )
     ) {
       // Не добавляем один и тот же файл повторно.
-    } else if (selectedImages.length >= MAX_IMAGES) {
-      const error = `Можно загрузить максимум ${MAX_IMAGES} изображений`;
+    } else if (selectedImages.length >= imageLimit) {
+      const error = activeCreationMode === "quick"
+        ? `Для быстрого Quick-анализа можно добавить максимум ${MAX_QUICK_REFERENCES} референса`
+        : `Можно загрузить максимум ${MAX_IMAGES} изображений`;
       rejected.push(`${file.name}: ${error}`);
       rejectedFiles.push({ name: file.name, error });
     } else {
@@ -447,6 +457,31 @@ function renderAnalysis(data) {
   }
 
   if (data.object_analysis) {
+    const quickContext = data.quick_context && typeof data.quick_context === "object"
+      ? data.quick_context
+      : null;
+    if (quickContext) {
+      const contextItems = [
+        ["Что это", quickContext.object_type],
+        ["Для кого", quickContext.audience],
+        ["Где используют", quickContext.use_context],
+        ["Задача", quickContext.task],
+        ["Что сохранить", quickContext.keep],
+      ].filter(([, value]) => String(value || "").trim());
+      if (contextItems.length) {
+        const contextCard = createElement("aside", "quick-context-summary");
+        contextCard.append(createElement("strong", "", translateText("Контекст задачи")));
+        const contextList = createElement("dl", "quick-context-summary-list");
+        contextItems.forEach(([label, value]) => {
+          contextList.append(
+            createElement("dt", "", translateText(label)),
+            createElement("dd", "", String(value).trim()),
+          );
+        });
+        contextCard.append(contextList);
+        results.append(contextCard);
+      }
+    }
     const referenceNames = (data.images_analysis || []).map((image) => image.image_name || "Референс");
     const directions = Array.isArray(data.object_analysis.directions) ? data.object_analysis.directions : [];
     const recommendedDirection = Number.isInteger(data.object_analysis.recommended_direction)
@@ -496,6 +531,47 @@ function renderAnalysis(data) {
           }
           direction.append(changeRow);
         });
+        if (Array.isArray(item.preserve) && item.preserve.length) {
+          const preserve = createElement("p", "quick-direction-note");
+          preserve.append(createElement("strong", "", `${translateText("Оставить:")} `), document.createTextNode(item.preserve.join("; ")));
+          direction.append(preserve);
+        }
+        if (item.tradeoff) {
+          const tradeoff = createElement("p", "quick-direction-note");
+          tradeoff.append(createElement("strong", "", `${translateText("Компромисс:")} `), document.createTextNode(item.tradeoff));
+          direction.append(tradeoff);
+        }
+        const directionActions = createElement("div", "quick-direction-actions");
+        const saveDirection = createElement("button", "quick-direction-button", translateText("Сохранить направление"));
+        saveDirection.type = "button";
+        saveDirection.addEventListener("click", async () => {
+          saveDirection.disabled = true;
+          try {
+            const response = await fetch(`/api/projects/${activeProjectId}/artifacts`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "quick_direction", payload: { index: index + 1, direction: item, recommended: isRecommended } }),
+            });
+            const payload = await response.json();
+            if (!response.ok || !payload.success) throw new Error(payload.error || "Не удалось сохранить направление.");
+            saveDirection.textContent = translateText("Направление сохранено");
+          } catch (error) {
+            saveDirection.disabled = false;
+            saveDirection.textContent = error.message || translateText("Не удалось сохранить направление.");
+          }
+        });
+        const continueDirection = createElement("button", "quick-direction-button is-secondary", translateText("Продолжить с этим вариантом"));
+        continueDirection.type = "button";
+        continueDirection.addEventListener("click", async () => {
+          const requestText = `${translateText("Продолжи работу с направлением")}: ${item.title || `Вариант ${index + 1}`}\n${item.concept || ""}\n${steps.map((change) => `• ${change.area}: ${change.action} (${change.reason})`).join("\n")}\n${translateText("Сохрани ограничения и не начинай анализ заново.")}`;
+          await openProjectWorkspace(activeProjectId);
+          const chatInput = document.querySelector("#project-chat-message");
+          chatInput.value = requestText;
+          chatInput.focus();
+          chatInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        directionActions.append(saveDirection, continueDirection);
+        direction.append(directionActions);
         objectCard.append(direction);
       });
     }
@@ -1096,6 +1172,10 @@ async function runAnalysis() {
     setFeedback("Добавь хотя бы один визуальный референс для сравнения с объектом.");
     return;
   }
+  if (activeCreationMode === "quick" && selectedImages.length > MAX_QUICK_REFERENCES) {
+    setFeedback(`Для быстрого Quick-анализа можно добавить максимум ${MAX_QUICK_REFERENCES} референса.`);
+    return;
+  }
   const hasTextFallback = Boolean(descriptionInput.value.trim()
     || document.querySelector("#pro-reference-urls").value.trim());
   if (activeCreationMode === "pro" && selectedImages.length < MIN_IMAGES
@@ -1194,6 +1274,8 @@ async function runAnalysis() {
   }
   if (activeCreationMode === "quick") {
     formData.append("context_type", document.querySelector("#quick-context-type").value.trim());
+    formData.append("context_audience", document.querySelector("#quick-context-audience").value.trim());
+    formData.append("context_use", document.querySelector("#quick-context-use").value.trim());
     formData.append("context_keep", document.querySelector("#quick-context-keep").value.trim());
   }
   formData.append("project_id", projectId);
@@ -1296,6 +1378,7 @@ let currentPalette = [];
 let currentTypographyArtifactId = null;
 let currentTypography = { style: "", recommendations: "", roles: [] };
 let activeWorkspaceProjectId = null;
+let pendingIterationReview = false;
 const TYPE_FAMILIES = ["system-ui, sans-serif", "Arial, sans-serif", "Georgia, serif", "Trebuchet MS, sans-serif", "Courier New, monospace"];
 const DEFAULT_TYPE_ROLES = [
   { role: "heading", family: "Georgia, serif", size: 40 },
@@ -1376,6 +1459,11 @@ async function submitProjectChat(event) {
   const send = document.querySelector("#project-chat-send");
   const status = document.querySelector("#project-chat-status");
   const message = messageInput.value.trim();
+  if (pendingIterationReview && !imageInput.files[0]) {
+    status.textContent = translateText("Добавь обновлённое фото, чтобы сравнить его с исходником.");
+    pendingIterationReview = false;
+    return;
+  }
   if (!activeWorkspaceProjectId || !message) {
     if (!message) status.textContent = translateText("Напиши пожелание, чтобы продолжить работу.");
     return;
@@ -1383,10 +1471,13 @@ async function submitProjectChat(event) {
   const formData = new FormData();
   formData.append("message", message);
   formData.append("language", appSettings.language);
+  if (pendingIterationReview) formData.append("review_iteration", "1");
   if (imageInput.files[0]) formData.append("image", imageInput.files[0]);
   send.disabled = true;
   messageInput.disabled = true;
-  status.textContent = translateText("ИИ продолжает работу над проектом…");
+  status.textContent = translateText(pendingIterationReview
+    ? "Проверяем обновление относительно исходника и выбранного направления…"
+    : "ИИ продолжает работу над проектом…");
   try {
     const response = await fetch(`/api/projects/${activeWorkspaceProjectId}/continue`, { method: "POST", body: formData });
     const payload = await response.json();
@@ -1399,6 +1490,7 @@ async function submitProjectChat(event) {
   } catch (error) {
     status.textContent = error.message || "Не удалось продолжить работу над проектом.";
   } finally {
+    pendingIterationReview = false;
     send.disabled = false;
     messageInput.disabled = false;
     messageInput.focus();
@@ -1759,6 +1851,7 @@ async function openProjectWorkspace(projectId) {
     document.querySelector("#projects-summary-name").textContent = project.name;
     document.querySelector("#projects-summary-description").textContent = project.description || "Описание пока не добавлено.";
     document.querySelector("#project-promote-pro").hidden = project.mode !== "quick";
+    document.querySelector("#project-chat-review").hidden = project.mode !== "quick";
     document.querySelector("#project-promote-status").textContent = "";
     const badge = document.querySelector("#projects-summary-mode");
     badge.className = `project-badge is-${project.mode}`;
@@ -1799,11 +1892,15 @@ async function openProjectWorkspace(projectId) {
     });
     const artifactList = document.querySelector("#workspace-artifacts");
     artifactList.replaceChildren();
+    const latestQuickDirectionId = [...artifacts].reverse().find((artifact) => artifact.kind === "quick_direction")?.id;
     if (!artifacts.length) artifactList.append(createElement("p", "workspace-muted", "Анализ и бриф появятся после работы над проектом."));
     artifacts.forEach((artifact) => {
       const card = createElement("article", "workspace-artifact");
-      const title = { analysis: "Анализ", brief: "Дизайн-бриф", moodboard: "Moodboard", palette: "Цветовая палитра", typography: "Типографика", reference_link: "Источник референса" }[artifact.kind] || artifact.kind;
+      const title = { analysis: "Анализ", brief: "Дизайн-бриф", quick_direction: "Quick-направление", moodboard: "Moodboard", palette: "Цветовая палитра", typography: "Типографика", reference_link: "Источник референса" }[artifact.kind] || artifact.kind;
       card.append(createElement("strong", "", title));
+      if (artifact.kind === "quick_direction" && artifact.id === latestQuickDirectionId) {
+        card.append(createElement("span", "quick-saved-current", translateText("Последний выбранный вариант")));
+      }
       if (artifact.kind === "reference_link" && /^https?:\/\//i.test(artifact.payload?.url || "")) {
         const source = createElement("a", "workspace-source-link", artifact.payload.host || artifact.payload.url);
         source.href = artifact.payload.url;
@@ -1813,8 +1910,25 @@ async function openProjectWorkspace(projectId) {
         artifactList.append(card);
         return;
       }
-      const summary = artifact.payload?.summary || artifact.payload?.concept || "Материал сохранён.";
+      const summary = artifact.kind === "quick_direction"
+        ? `${artifact.payload?.direction?.title || "Направление"} · ${artifact.payload?.direction?.concept || "Сохранённый вариант"}`
+        : (artifact.payload?.summary || artifact.payload?.concept || "Материал сохранён.");
       card.append(createElement("p", "", summary));
+      if (artifact.kind === "quick_direction" && artifact.payload?.direction) {
+        const savedDirection = artifact.payload.direction;
+        const continueSaved = createElement("button", "workspace-view-button", translateText("Продолжить с этим вариантом"));
+        continueSaved.type = "button";
+        continueSaved.addEventListener("click", async () => {
+          const directionChanges = Array.isArray(savedDirection.changes) ? savedDirection.changes : [];
+          const requestText = `${translateText("Продолжи работу с направлением")}: ${savedDirection.title || ""}\n${savedDirection.concept || ""}\n${directionChanges.map((change) => `• ${change.area}: ${change.action} (${change.reason})`).join("\n")}\n${translateText("Сохрани ограничения и не начинай анализ заново.")}`;
+          await openProjectWorkspace(projectId);
+          const chatInput = document.querySelector("#project-chat-message");
+          chatInput.value = requestText;
+          chatInput.focus();
+          chatInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        card.append(continueSaved);
+      }
       if (artifact.kind === "analysis" && artifact.payload && typeof artifact.payload === "object") {
         const viewAnalysis = createElement("button", "workspace-view-button", "Посмотреть результаты анализа");
         viewAnalysis.type = "button";
@@ -1956,6 +2070,17 @@ document.querySelector("#color-studio-add").addEventListener("click", () => {
 document.querySelector("#color-studio-save").addEventListener("click", saveColorPalette);
 document.querySelector("#typography-studio-save").addEventListener("click", saveTypographyStudio);
 document.querySelector("#project-chat-form").addEventListener("submit", submitProjectChat);
+document.querySelector("#project-chat-review").addEventListener("click", () => {
+  const messageInput = document.querySelector("#project-chat-message");
+  const status = document.querySelector("#project-chat-status");
+  if (!document.querySelector("#project-chat-image").files[0]) {
+    status.textContent = translateText("Добавь обновлённое фото, чтобы сравнить его с исходником.");
+    return;
+  }
+  if (!messageInput.value.trim()) messageInput.value = translateText("Сравни обновлённый вариант с исходником и выбранным направлением.");
+  pendingIterationReview = true;
+  document.querySelector("#project-chat-form").requestSubmit();
+});
 document.querySelector("#project-promote-pro").addEventListener("click", promoteQuickProjectToPro);
 document.querySelector("#project-chat-image").addEventListener("change", (event) => {
   document.querySelector("#project-chat-file-name").textContent = event.target.files[0]?.name || "";

@@ -87,6 +87,7 @@ function Editor() {
             });
           },
           setColor(hex) {
+            const color = /^#[\da-f]{6}$/i.test(hex || "") ? hex : "#f0865f";
             const state = api.getAppState();
             const selectedIds = new Set(
               Object.entries(state.selectedElementIds || {})
@@ -99,8 +100,10 @@ function Editor() {
                 selectedIds.has(element.id) && element.type !== "image"
                   ? {
                       ...element,
-                      strokeColor: hex,
-                      backgroundColor: hex,
+                      strokeColor: color,
+                      ...(["line", "arrow", "freedraw"].includes(element.type)
+                        ? {}
+                        : { backgroundColor: color }),
                       roughness: 0,
                       version: (element.version || 0) + 1,
                       versionNonce: Math.floor(Math.random() * 2 ** 31),
@@ -109,8 +112,8 @@ function Editor() {
                   : element,
               ),
               appState: {
-                currentItemStrokeColor: hex,
-                currentItemBackgroundColor: hex,
+                currentItemStrokeColor: color,
+                currentItemBackgroundColor: color,
                 currentItemRoughness: 0,
               },
             });
@@ -237,20 +240,44 @@ function Editor() {
           },
           addNote(text) {
             const elements = api.getSceneElements();
-            const x = window.innerWidth / 2 - 180 + (elements.length % 6) * 24;
-            const y = window.innerHeight / 2 - 60 + (elements.length % 5) * 24;
+            const state = api.getAppState();
+            const x =
+              -state.scrollX +
+              state.width / (2 * state.zoom.value) -
+              150 +
+              (elements.length % 6) * 24;
+            const y =
+              -state.scrollY +
+              state.height / (2 * state.zoom.value) -
+              70 +
+              (elements.length % 5) * 24;
+            const fill = "#f4d36a";
+            const textColor = "#24211f";
+            const groupId = crypto.randomUUID();
             api.updateScene({
               elements: [
                 ...elements,
                 ...convertToExcalidrawElements([
                   {
-                    type: "text",
+                    type: "rectangle",
                     x,
                     y,
+                    width: 280,
+                    height: 140,
+                    backgroundColor: fill,
+                    strokeColor: fill,
+                    roughness: 0,
+                    roundness: { type: 3 },
+                    groupIds: [groupId],
+                  },
+                  {
+                    type: "text",
+                    x: x + 14,
+                    y: y + 14,
                     text,
                     fontSize: 20,
-                    strokeColor: "#202020",
-                    backgroundColor: "#f4d36a",
+                    strokeColor: textColor,
+                    groupIds: [groupId],
                   },
                 ]),
               ],

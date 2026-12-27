@@ -25,7 +25,20 @@ let autoSaveTimer = null;
 let designBoardId = null,
   designScene = null,
   editorMounted = false;
-const color = () => palette.at(-1)?.hex || "#f0865f";
+const DEFAULT_COLOR = "#f0865f";
+const PALETTE_STARTERS = [
+  "#f0865f", "#f4d36a", "#a4c76d", "#5cbd9b", "#56b5c5", "#7295dc",
+  "#9a79cf", "#ce79b4", "#e47782", "#e6a14c", "#8b938f", "#f4eee6",
+  "#292623", "#7c6f64", "#bca9a0", "#f6b6a3", "#d1df8d", "#9bd9d0",
+  "#adc5f4", "#d6b7ef", "#f0bbd8", "#bb927c", "#b0b4ba", "#6f8792",
+];
+function normalizeHexColor(value, fallback = DEFAULT_COLOR) {
+  const match = String(value || "").trim().match(/^#([\da-f]{3}|[\da-f]{6})$/i);
+  if (!match) return fallback;
+  const hex = match[1].toLowerCase();
+  return `#${hex.length === 3 ? [...hex].map((part) => part + part).join("") : hex}`;
+}
+const color = () => normalizeHexColor(palette.at(-1)?.hex);
 function bindPanelToggles() {
   const shell = document.querySelector(".board-shell");
   const leftPanel = document.querySelector(".library-panel");
@@ -420,31 +433,53 @@ function renderLibrary() {
   const colors = byId("color-list");
   colors.replaceChildren();
   palette.forEach((entry) => {
+    entry.hex = normalizeHexColor(entry.hex);
     const row = document.createElement("div");
     row.className = "palette-entry";
+    const applyButton = document.createElement("button");
+    applyButton.type = "button";
+    applyButton.className = "palette-apply";
     const swatch = document.createElement("i");
-    swatch.style.background = entry.hex;
+    swatch.style.backgroundColor = entry.hex;
     const name = document.createElement("span");
-    name.textContent = `${entry.name || "Цвет"} · ${entry.hex}`;
-    row.append(swatch, name);
-    row.title = "Применить цвет к новым объектам";
-    row.addEventListener("click", () => {
-
-      window.designityBoardEditor?.setColor(entry.hex);
+    const colorName = entry.name || "Цвет";
+    name.textContent = `${colorName} · ${entry.hex}`;
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.value = entry.hex;
+    picker.setAttribute("aria-label", `Изменить цвет «${colorName}»`);
+    picker.addEventListener("click", (event) => event.stopPropagation());
+    picker.addEventListener("input", () => {
+      entry.hex = normalizeHexColor(picker.value);
+      swatch.style.backgroundColor = entry.hex;
+      name.textContent = `${colorName} · ${entry.hex}`;
     });
+    applyButton.append(swatch, name);
+    applyButton.title = "Применить к выделенным объектам или использовать для новых";
+    const applyColor = () => window.designityBoardEditor?.setColor(entry.hex);
+    applyButton.addEventListener("click", applyColor);
+    row.append(applyButton, picker);
     colors.append(row);
   });
   const typeList = byId("type-list");
   typeList.replaceChildren();
+  if (!Array.isArray(typography.roles)) typography.roles = [];
   ["heading", "body", "accent"].forEach((role) => {
-    const saved = typography.roles.find((entry) => entry.role === role) || {
-      role,
-      family: "system-ui, sans-serif",
-      size: role === "heading" ? 40 : 16,
-    };
+    let saved = typography.roles.find((entry) => entry.role === role);
+    if (!saved) {
+      saved = {
+        role,
+        family: "system-ui, sans-serif",
+        size: role === "heading" ? 40 : 16,
+      };
+      typography.roles.push(saved);
+    }
+    saved.size = Math.max(10, Math.min(72, Number(saved.size) || 16));
+    const roleName = role === "heading" ? "Заголовок" : role === "body" ? "Основной" : "Акцент";
     const label = document.createElement("label");
     label.className = "type-entry";
-    label.textContent = `${role === "heading" ? "Заголовок" : role === "body" ? "Основной" : "Акцент"} · ${saved.size}px`;
+    const description = document.createElement("span");
+    description.textContent = `${roleName} · ${saved.size}px`;
     const size = document.createElement("input");
     size.type = "range";
     size.min = 10;
@@ -452,9 +487,9 @@ function renderLibrary() {
     size.value = saved.size;
     size.addEventListener("input", () => {
       saved.size = Number(size.value);
-      label.firstChild.textContent = `${role === "heading" ? "Заголовок" : role === "body" ? "Основной" : "Акцент"} · ${saved.size}px`;
+      description.textContent = `${roleName} · ${saved.size}px`;
     });
-    label.append(size);
+    label.append(description, size);
     typeList.append(label);
   });
 }
@@ -961,7 +996,7 @@ async function saveTypography() {
     drawBoard();
     renderLibrary();
   });
-  byId("group-selection").addEventListener("click", () => {
+  byId("group-selection")?.addEventListener("click", () => {
     if (selectedItemIds.size < 2)
       return status("Выбери минимум два объекта с Shift.");
     const id = crypto.randomUUID();
@@ -974,7 +1009,7 @@ async function saveTypography() {
     drawBoard();
     renderLibrary();
   });
-  byId("ungroup-selection").addEventListener("click", () => {
+  byId("ungroup-selection")?.addEventListener("click", () => {
     items
       .filter((item) => selectedItemIds.has(item.id))
       .forEach((item) => {
@@ -984,7 +1019,7 @@ async function saveTypography() {
     drawBoard();
     renderLibrary();
   });
-  byId("align-left").addEventListener("click", () => {
+  byId("align-left")?.addEventListener("click", () => {
     const selected = items.filter((item) => selectedItemIds.has(item.id));
     if (selected.length < 2) return;
     const edge = Math.min(...selected.map((item) => item.x || 0));
@@ -993,7 +1028,7 @@ async function saveTypography() {
     });
     drawBoard();
   });
-  byId("align-top").addEventListener("click", () => {
+  byId("align-top")?.addEventListener("click", () => {
     const selected = items.filter((item) => selectedItemIds.has(item.id));
     if (selected.length < 2) return;
     const edge = Math.min(...selected.map((item) => item.y || 0));
@@ -1108,8 +1143,10 @@ async function saveTypography() {
   byId("save-board").addEventListener("click", saveBoard); byId("export-board").addEventListener("click", () => window.designityBoardEditor?.exportPng((project?.name || "designity-board").replace(/[\\/:*?"<>|]+/g, "-").trim())); byId("export-svg").addEventListener("click", () => window.designityBoardEditor?.exportSvg((project?.name || "designity-board").replace(/[\\/:*?"<>|]+/g, "-").trim()));
   byId("add-note").addEventListener("click", () => {
     if (!project) return status("Сначала выбери проект.");
-    addItem("note");
+    if (project.mode !== "pro")
+      return status("Заметки на доске доступны в Pro-проекте.");
     window.designityBoardEditor?.addNote("Новая заметка");
+    status("Заметка добавлена на доску");
   });
   document
     .querySelectorAll("[data-create]")
@@ -1118,9 +1155,11 @@ async function saveTypography() {
     );
   byId("add-color").addEventListener("click", () => {
     if (palette.length >= 24) return;
+    const usedColors = new Set(palette.map((entry) => normalizeHexColor(entry.hex)));
+    const nextColor = PALETTE_STARTERS.find((candidate) => !usedColors.has(candidate)) || DEFAULT_COLOR;
     palette.push({
       name: `Цвет ${palette.length + 1}`,
-      hex: color(),
+      hex: nextColor,
       usage: "",
     });
     renderLibrary();

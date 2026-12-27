@@ -112,7 +112,7 @@
           <div class="project-chat-messages" id="project-chat-messages" aria-live="polite"></div>
           <form id="project-chat-form" class="project-chat-form">
             <textarea id="project-chat-message" rows="3" maxlength="2000" required placeholder="Например: я поменял цвет фона, предложи новый акцент и проверь контраст"></textarea>
-            <div class="project-chat-controls"><label class="project-chat-attach">Добавить обновлённое фото<input id="project-chat-image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label><span id="project-chat-file-name" class="workspace-muted"></span><button id="project-chat-send" type="submit">Продолжить</button></div>
+            <div class="project-chat-controls"><label class="project-chat-attach">Добавить обновлённое фото<input id="project-chat-image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label><span id="project-chat-file-name" class="workspace-muted"></span><button id="project-chat-review" type="button" hidden>Проверить обновление</button><button id="project-chat-send" type="submit">Продолжить</button></div>
             <p id="project-chat-status" class="project-chat-status" role="status" aria-live="polite"></p>
           </form>
         </section>
@@ -201,6 +201,10 @@
       <div class="quick-context-fields" id="quick-context-fields">
         <label for="quick-context-type">Что это? <span>(необязательно)</span></label>
         <input id="quick-context-type" type="text" maxlength="120" placeholder="Например: постер, рюкзак, экран приложения">
+        <label for="quick-context-audience">Для кого это? <span>(необязательно)</span></label>
+        <input id="quick-context-audience" type="text" maxlength="160" placeholder="Например: родители, посетители кафе, одногруппники">
+        <label for="quick-context-use">Где будет использоваться? <span>(необязательно)</span></label>
+        <input id="quick-context-use" type="text" maxlength="160" placeholder="Например: афиша в помещении или пост в соцсетях">
         <label for="quick-context-keep">Что важно сохранить? <span>(необязательно)</span></label>
         <input id="quick-context-keep" type="text" maxlength="300" placeholder="Например: логотип, форму, основные функции">
       </div>
@@ -213,9 +217,9 @@
 
       <div class="quick-upload-group" id="quick-object-group">
         <label class="description-label" for="object-input">ТЕКУЩИЙ ВАРИАНТ</label>
-        <p class="upload-help">Загрузи фото, макет или скриншот того, что хочешь улучшить. Можно добавить несколько изображений.</p>
+        <p class="upload-help">Загрузи одно фото, макет или скриншот того, что хочешь улучшить.</p>
         <label class="upload-zone object-upload-zone" id="object-upload-zone" for="object-input">
-          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple aria-label="Выбрать изображения текущего варианта">
+          <input id="object-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Выбрать изображение текущего варианта">
           <span class="upload-title" id="object-upload-title">Добавь текущий вариант</span>
           <span class="upload-subtitle" id="object-upload-subtitle">Предмет, экран, графику, одежду или пространство</span>
         </label>

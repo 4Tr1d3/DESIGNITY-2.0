@@ -290,6 +290,10 @@ h1 span {
 .reference-strength { margin: 12px 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .reference-strength.is-highlighted { color: #ffd1c2; font-weight: 700; }
 .object-analysis-card { border-left: 3px solid var(--orange); }
+.quick-context-summary { margin: 16px 0; padding: 14px 18px; border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 12px; background: rgba(25,22,20,.96); color: var(--foreground); }
+.quick-context-summary-list { display: grid; grid-template-columns: minmax(90px,.28fr) minmax(0,1fr); gap: 7px 14px; margin: 10px 0 0; line-height: 1.5; }
+.quick-context-summary-list dt { color: var(--muted); font-size: 12px; }
+.quick-context-summary-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .object-recommendation { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #171513; }
 .quick-direction { border-color: #574237; background: linear-gradient(140deg,#211c19,#171513); }
 .quick-direction.is-ai-recommended { border-color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); }
@@ -301,6 +305,13 @@ h1 span {
 .quick-change { margin: 10px 0; padding: 11px 13px; border-left: 2px solid #9c6246; background: #121110; }
 .quick-change p { margin: 5px 0; }
 .quick-change small { display: block; margin-top: 5px; }
+.quick-direction-note { margin: 10px 0 0; color: var(--muted); line-height: 1.5; }
+.quick-direction-note strong { color: var(--foreground); }
+.quick-direction-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.quick-direction-button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--orange); color: #171310; font: 700 12px var(--font); cursor: pointer; }
+.quick-direction-button.is-secondary { border: 1px solid var(--line); background: transparent; color: var(--foreground); }
+.quick-direction-button:disabled { opacity: .65; cursor: default; }
+.quick-saved-current { display: inline-flex; width: fit-content; margin-top: 8px; padding: 4px 9px; border-radius: 12px; background: rgba(255,103,54,.14); color: var(--orange); font-size: 11px; font-weight: 700; }
 .object-recommendation p { margin: 7px 0; line-height: 1.55; }
 .object-recommendation small { color: var(--muted); line-height: 1.5; }
 .quick-color-ideas { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; }
@@ -1292,6 +1303,7 @@ textarea:focus-visible {
 .project-chat-attach input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .project-chat-controls button { min-height: 40px; margin-left: auto; padding: 0 19px; border: 0; border-radius: 22px; background: var(--orange); color: #171310; font: 800 13px var(--font); cursor: pointer; }
 .project-chat-controls button:disabled { opacity: .6; cursor: wait; }
+.project-chat-controls #project-chat-review { border: 1px solid var(--orange); background: transparent; color: var(--orange); }
 .project-chat-status { min-height: 17px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .analysis-source-note { margin: 14px 0; padding: 15px 18px; border: 1px solid #76513c; border-radius: 12px; background: #201a16; color: #e6d3c4; line-height: 1.6; }
 .settings-section { position: relative; z-index: 2; min-height: calc(100vh - 150px); }
@@ -1391,6 +1403,9 @@ html[data-theme="light"] .project-chat-message { background: #fffdfa; }
 html[data-theme="light"] .project-chat-form textarea { background: #fff; color: #28221e; }
 html[data-theme="light"] .project-chat-message.is-user { background: #fff0e8; }
 html[data-theme="light"] .quick-change { background: #f1ece7; }
+html[data-theme="light"] .quick-direction-button.is-secondary { color: #28221e; }
+html[data-theme="light"] .quick-context-summary { background: #fffdfa; color: #28221e; }
+html[data-theme="light"] .quick-context-summary-list dt { color: #71665e; }
 html[data-theme="light"] .pro-reference-links textarea { background: #fff; color: #211d1a; border-color: #d3cbc3; }
 html[data-theme="light"] .quick-context-fields label { color: #514840; }
 html[data-theme="light"] input::placeholder,
